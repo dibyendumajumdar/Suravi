@@ -12,6 +12,8 @@ Windows | `build\buildmsvc_lua55.bat` | `build\buildmsvc_ravi_nojit_release.bat`
 
 The Dockerfiles build Ravi.
 
+`build\package_win64.ps1` makes the Windows zip files for a release from the installed folders. The comment at the top shows how to run it.
+
 ### External dependencies
 
 * BLAS and LAPACK libraries

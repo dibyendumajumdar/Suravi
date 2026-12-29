@@ -99,6 +99,7 @@ These changes in Lua 5.5 affected the libraries:
 * The build scripts for Linux, CentOS and Mac OSX, and `run_tests.sh`, now use Lua 5.5 by default. Add `ravi` to use
   Ravi, as before: `sh build/linux_build.sh <path> ravi`. They stop at the first library that fails to build.
 * `build/buildmsvc_lua55.bat` and `run_tests_lua55.bat` replace the Lua 5.3 scripts for Windows.
+* `build/package_win64.ps1` makes the Windows zip files for a release, one for Lua 5.5 and one for Ravi.
 * `run_torch_examples.lua` and `convert_housenumbers.lua` run with Lua as well as Ravi.
 * The minimum CMake version is raised to 3.12 where it was older, so that the libraries build
   with CMake 4.

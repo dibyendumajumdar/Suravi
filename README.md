@@ -39,7 +39,7 @@ Library | Description | Status
 
 # Downloads
 
-See the Releases page for available downloads. 
+See the Releases page for available downloads. For Windows there are separate zip files for Lua 5.5 and Ravi. They need separate folders, and both can be installed.
 
 # Installation
 
@@ -88,8 +88,8 @@ Note that the installation paths are copied to following files in the distro:
 
 ## On Windows
 
-* _Note: The latest build includes VC++ 2019 runtime distributable_
-* Build with `build\buildmsvc_lua55.bat` for Lua, or `build\buildmsvc_ravi_nojit_release.bat` for Ravi
+* The zip files on the Releases page can be unzipped into `c:\Software`. They include the Visual C++ runtime
+* Or build with `build\buildmsvc_lua55.bat` for Lua, or `build\buildmsvc_ravi_nojit_release.bat` for Ravi
 * Install under `c:\Software\lua55` or `c:\Software\ravi`
 * Set environment variables as follows:
 ```

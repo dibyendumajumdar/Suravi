@@ -1,0 +1,221 @@
+# Bringing Torch7 up to date
+
+This document is the working record of the effort to port improvements from PyTorch back to the
+Lua Torch7 libraries in Suravi. It holds the survey, the plan, the testing rules and a progress log,
+so that the work can be resumed on any machine.
+
+## Goal
+
+Lua Torch7 stopped being developed in 2017 when work moved to PyTorch. For a while PyTorch kept the
+same C libraries (`TH` for tensors, `THNN` for neural network layers) and went on fixing and
+extending them. We want to bring those fixes and additions back to Lua, as far as that is practical.
+
+## Sources compared
+
+| What | Where | Version |
+|---|---|---|
+| PyTorch | `https://github.com/pytorch/pytorch`, tag `v0.4.0` | commit `3749c581` (April 2018) |
+| Upstream Torch7 | `https://github.com/torch/torch7` | `814ea4a` |
+| Upstream nn | `https://github.com/torch/nn` | `8726825` (2 Oct 2017) |
+| Upstream optim | `https://github.com/torch/optim` | `a5ceed7` (27 Nov 2017) |
+| Our torch7 | `ravi-torch7`, branch `ravi-distro-aten` | `9f70204` |
+| Our nn | `ravi-torch7-nn`, branch `ravi-distro` | `a322a4a` |
+| Our optim | `ravi-torch7-optim`, branch `ravi-distro` | `0d838a1` |
+
+v0.4.0 is the chosen target because it is about the last PyTorch release where `TH` and `THNN` still
+have the Torch7 layout (`generic/` files and macros) and can be compared file by file. After it,
+THNN was rewritten piece by piece inside ATen.
+
+In PyTorch v0.4.0 the relevant folders are:
+
+* `aten/src/TH` - tensor library
+* `aten/src/THNN` - neural network C library
+* `torch/legacy/nn`, `torch/legacy/optim` - Python translations of the Lua `nn` and `optim`
+* `torch/nn/modules`, `torch/optim` - the new Python modules
+
+## Survey results (29 Dec 2026)
+
+### 1. Our forks against upstream Torch7: nothing missing
+
+* torch7: our fork starts from upstream `89ede3b` (Sep 2017). Upstream has four commits after
+  that; they change only the README and `FindARM.cmake`.
+* nn: our fork starts from the last upstream commit.
+* optim: our fork starts from the last upstream commit.
+
+### 2. TH: already merged from PyTorch in March 2018; the gap to v0.4.0 is small
+
+Our `lib/TH` was merged from PyTorch/ATen in commits `e097a3a`, `fce441e` and `316db2d`
+(Feb - Mar 2018). Against v0.4.0, 21 source files differ, by about 1,400 lines in total, and
+much of that is our own later fixes.
+
+To take from v0.4.0:
+
+| Item | File | Kind |
+|---|---|---|
+| `log10`, `log2` | `THTensorMath`, `THVector` | new functions |
+| `digamma` rewritten using Cephes; right answers at 0 and negative integers | `THMath.h` | fix |
+| integer `remainder` / `cremainder`: sign test `a*b < 0` can overflow, replaced by `modulo_wrap` | `THTensorMath.c` | fix |
+| `norm` along a dimension: direct paths for p = 1, 2, 3; `normall` for p = 3 | `THTensorMath.c` | speed |
+| `gels`: result resize only when needed (m < n and b is the result) | `THTensorLapack.c` | fix |
+| `scatterAdd` uses the scatter size check | `THTensorMath.c` | fix |
+| `take`: the out of range error reports the right index when run in parallel | `THTensorMath.c` | fix |
+| `bitor` error message said `bitxor` | `THTensorMath.c` | fix |
+| `clampedRandom` casts through `int64_t` | `THTensorRandom.cpp` | fix |
+| `sigmoid` through `THVector` (AVX2 version) | `THTensorMath.c`, `vector/AVX2.cpp` | speed, optional |
+| the rest of `THGeneral.c`, `THAllocator.c`, `THVectorDispatch.cpp`, `THGenerator.h` | | to review one by one |
+
+Not to take, because PyTorch moved the feature into ATen or Python, or because we changed it on purpose:
+
+* removal of `expand`, `newExpand`, `expandNd` (PyTorch does this in ATen; Lua needs them in TH)
+* removal of argument checks in `indexSelect`, `cat` and of the integer division by zero checks
+* the mutex in the random generator (we removed it; Lua states are single threaded)
+* `LONG_MAX` in `LongTensor:random()` (we use `INT64_MAX` so Windows gets 63 bits)
+* the `THGeneratorState` struct moving out of `THRandom.h`
+
+### 3. TH functions that exist in C but Lua cannot call
+
+These came in with the 2018 merge but were never added to `TensorMath.lua`:
+
+* maths: `lgamma`, `digamma`, `trigamma`, `polygamma`, `erf`, `erfinv`, `expm1`
+* indexing: `take`, `scatterAdd`
+* construction: `zerosLike`, `onesLike`
+* LAPACK: `btrifact`, `btrisolve` (batched LU factorisation and solve), `gesvd2`
+* random: `standard_gamma`, `normal` with tensors of means and standard deviations,
+  `bernoulli` with a probability tensor of the same type, `clampedRandom`, `cappedRandom`
+* reductions over everything: `stdall`, `varall`, `medianall`, `logicalall`, `logicalany`
+  (to check whether the Lua wrappers reach these already by another name)
+
+Each needs a `wrap` entry in `TensorMath.lua`, a test in `test/test.lua` and an entry in
+`Documentation/t7maths.md`. This is probably the best value for the least risk.
+
+### 4. THNN: still at Oct 2017; this is the largest piece
+
+Against v0.4.0, 36 of our 77 `generic/*.c` files differ, about 5,700 lines in total
+(of which `THNN.h` is 384).
+
+New in v0.4.0 (need a C file, a binding and a new Lua module each):
+
+* `TemporalReflectionPadding`, `TemporalReplicationPadding`
+* `TemporalUpSamplingNearest`, `TemporalUpSamplingLinear`
+* `VolumetricAdaptiveAveragePooling`, `VolumetricAdaptiveMaxPooling`
+* `VolumetricGridSamplerBilinear`
+* `Im2Col`, `Col2Im` (PyTorch `Unfold` / `Fold`)
+
+Changed signatures (C, binding and the Lua module must change together):
+
+* loss functions gained a `reduce` flag, to return a loss per element instead of a sum or average:
+  `AbsCriterion`, `BCECriterion`, `ClassNLLCriterion`, `DistKLDivCriterion`, `MSECriterion`,
+  `MultiLabelMarginCriterion`, `MultiMarginCriterion`, `SmoothL1Criterion`, `SoftMarginCriterion`,
+  `SpatialClassNLLCriterion`
+* `SoftMax` and `LogSoftMax` gained a `dim` argument
+* `ELU`, `PReLU`, `SpatialUpSamplingBilinear`, `VolumetricUpSamplingTrilinear` and the
+  adaptive pooling files have smaller changes to review
+
+Changed bodies only (fixes and rewrites, same interface, to review file by file):
+`BatchNormalization`, `FeatureLPPooling`, `SpatialAveragePooling`, `SpatialConvolutionMM`,
+`SpatialDilatedConvolution`, `SpatialFullDilatedConvolution`, `SpatialFractionalMaxPooling`,
+`SpatialGridSamplerBilinear`, `SpatialReflectionPadding`, `SpatialSubSampling`,
+`VolumetricConvolutionMM`, `VolumetricDilatedConvolution`, `VolumetricFullConvolution`,
+`VolumetricFullDilatedConvolution`, `Sigmoid`, `Tanh`, `Threshold`.
+
+Only in ours, to keep: `SpatialDepthWiseConvolution` (PyTorch removed it).
+
+The binding is `lib/THNN/THNNwrap.lua`, whose `wrap()` calls were generated from `THNN.h` by
+`lib/THNN/tools/extract.lua` and then edited by hand (optional arguments, index tensors).
+
+### 5. `torch/legacy`: a guide, not a source of new features
+
+`torch/legacy/nn` has 145 modules; every one has a Lua file in our nn, and our nn has 199.
+`torch/legacy/optim` has 11 methods; our optim has all of them and more.
+
+Its use: at v0.4.0 the legacy Python calls THNN with the v0.4.0 signatures. So for each Lua
+module whose C function changed, the matching `.py` file shows what the Lua side must pass.
+A module by module read of legacy Python against Lua for behaviour fixes has not been done yet.
+
+### 6. New things in `torch.nn` and `torch.optim` at v0.4.0 that Lua nn does not have
+
+These have no Lua code to update; they would be new Lua modules written on top of what exists.
+
+* layers: `SELU`, `AlphaDropout`, `LayerNorm`, `GroupNorm`, `InstanceNorm`, `LocalResponseNorm`,
+  `EmbeddingBag`, `Fold` / `Unfold`, `ConstantPad`, `CosineSimilarity`
+* losses: `BCEWithLogitsLoss`, `PoissonNLLLoss`, `TripletMarginLoss`
+* recurrent: `RNN`, `LSTM`, `GRU` and their cells (PyTorch builds these on autograd; in Lua the
+  usual answer was the separate `rnn` package)
+* optim: `lr_scheduler`, `SparseAdam`, the `amsgrad` option of Adam
+* `nn.init` weight initialisation functions
+
+### 7. What cannot be ported
+
+* tape based autograd on tensors (we have `torch-autograd`)
+* broadcasting, zero dimension tensors, advanced indexing: these are in ATen and the Python
+  layer and change Torch7 semantics
+* anything after about v0.4.1, where the C libraries stop being comparable
+
+## Plan
+
+Each phase is a set of small commits in the library's own repository (`C:\github\ravi-torch7*`),
+never in the Suravi submodule folders. Suravi's submodule pointers move at the end of a phase.
+
+| Phase | Work | Size |
+|---|---|---|
+| 1 | TH fixes and `log10` / `log2` from section 2 | small |
+| 2 | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
+| 3a | THNN files with unchanged interface: review and take the fixes | medium |
+| 3b | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
+| 3c | New THNN functions with new Lua modules, tests and docs | medium |
+| 4 | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
+| 5 | New Lua modules from section 6, in order of usefulness | open ended |
+| 6 | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand | open ended |
+
+Rules for the port:
+
+* Lua behaviour stays backward compatible: new arguments are optional and default to the old behaviour.
+* Indexes stay 1-based on the Lua side.
+* Every fix or new function comes with a test in the library's own test file.
+* New functions are documented in `Documentation/` in the same commit series.
+* Licence notices that come with ported code (for example Cephes in `digamma`) are kept.
+
+## Testing rules
+
+The aim is to test often but cheaply, and to run the expensive combinations only at milestones.
+
+**Level 1 - every change (Debian in WSL, Lua 5.5, a minute or two)**
+
+* rebuild and install only the library that changed
+* run that library's own tests: `torch.test()` for torch7, `nn.test()` for nn (212 tests),
+  the optim tests for optim
+* for a new or fixed function, the new test must fail before the change and pass after
+
+**Level 2 - before each push (Debian, about ten minutes, parts run side by side)**
+
+* torch7, nn, optim, autograd and image tests on Lua 5.5
+* the 28 synthetic Torch examples (`run_torch_examples.lua`)
+* the same on Ravi with the interpreter and with `ravi.auto(true)`, when the change touches
+  C code or bindings (Lua only changes: interpreter is enough)
+
+**Level 3 - end of each phase, before moving Suravi's submodule pointers**
+
+* full Suravi build and test on Debian, for both Lua 5.5 and Ravi
+* full Suravi build and test on Windows (MSVC), for both Lua 5.5 and Ravi
+* the real data examples (MNIST, CIFAR, house numbers)
+* compare with the known failures listed below; anything new is a regression
+
+**Level 4 - before a release**
+
+* everything in level 3 from a fresh clone
+* the Windows zips, unpacked in another folder
+
+Known failures at the starting point (Suravi `1.0-Beta9`), not to be counted as regressions:
+cjson 13-14 of 105 (9-10 on Linux), cephes, autograd `AutoModuleLoaded`, `test_qr` 4 of 37 on
+Windows, two Penlight symlink tests, optim fista, moses 1. Starting results for the Torch
+libraries: nn 212/212, image 41/41, 28/28 synthetic examples, 15/15 real data runs.
+
+Windows is tested less often, so changes that are likely to behave differently there get a
+Windows build straight away: anything using `long`, new uses of C99 maths functions, OpenMP
+pragmas, and new exported symbols.
+
+## Progress log
+
+| Date | Phase | What | Commits |
+|---|---|---|---|
+| 29 Dec 2026 | - | Survey and plan written | this document |

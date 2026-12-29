@@ -112,5 +112,5 @@ This package has functions for processing images, which are tensors of size `nCh
  * [Color space conversions](t7imagecolorspace.md) from and to RGB, YUV, Lab, and HSL;
  * [Tensor constructors](t7imagetensorconstruct.md) for test images and for Gaussian and Laplacian kernels.
 
-JPEG and PNG files need the libraries `libjpeg` and `libpng` when Suravi is built. They are not supported on Windows yet,
-so the test images from `image.lena()` and `image.fabio()` are not available there.
+JPEG and PNG files, and the test images from `image.lena()` and `image.fabio()`, need the libraries `libjpeg` and `libpng`
+when Suravi is built. For Windows they are included in Suravi.

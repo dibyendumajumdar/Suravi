@@ -353,7 +353,7 @@ this data. In fact, these functions are available as methods; e.g.
     v = data.read('dat.txt'):flatten()
 
 The data is also in exactly the right shape to be treated as matrices by
-[LuaMatrix](http://lua-users.org/wiki/LuaMatrix):
+[LuaMatrix](https://lua-users.org/wiki/LuaMatrix):
 
     > matrix = require 'matrix'
     > m = matrix(data.read 'mat.txt')
@@ -665,7 +665,7 @@ nicely delimited by newlines. For example, here is a snippet of a in-house file
 format which it was my task to maintain:
 
     points
-(818344.1,-20389.7,-0.1),(818337.9,-20389.3,-0.1),(818332.5,-20387.8,-0.1)
+        (818344.1,-20389.7,-0.1),(818337.9,-20389.3,-0.1),(818332.5,-20387.8,-0.1)
         ,(818327.4,-20388,-0.1),(818322,-20387.7,-0.1),(818316.3,-20388.6,-0.1)
         ,(818309.7,-20389.4,-0.1),(818303.5,-20390.6,-0.1),(818295.8,-20388.3,-0.1)
         ,(818290.5,-20386.9,-0.1),(818285.2,-20386.1,-0.1),(818279.3,-20383.6,-0.1)
@@ -704,7 +704,7 @@ gracefully.)
 The scanners all have a second optional argument, which is a table which controls
 whether you want to exclude spaces and/or comments. The default for `lexer.lua`
 is `{space=true,comments=true}`.  There is a third optional argument which
-determines how string and number tokens are to be processsed.
+determines how string and number tokens are to be processed.
 
 The ultimate highly-structured data is of course, program source. Here is a
 snippet from 'text-lexer.lua':
@@ -775,7 +775,7 @@ specialized library.
 
 #### Parsing and Pretty-Printing
 
-The semi-standard XML parser in the Lua universe is [lua-expat](http://matthewwild.co.uk/projects/luaexpat/).
+The semi-standard XML parser in the Lua universe is [lua-expat](https://lunarmodules.github.io/luaexpat/).
 In particular,
 it has a function called `lxp.lom.parse` which will parse XML into the Lua Object
 Model (LOM) format. However, it does not provide a way to convert this data back
@@ -846,7 +846,7 @@ There is a fourth argument which is the _attribute indent_:
 #### Parsing and Working with Configuration Files
 
 It's common to find configurations expressed with XML these days. It's
-straightforward to 'walk' the [LOM](http://matthewwild.co.uk/projects/luaexpat/lom.html)
+straightforward to 'walk' the [LOM](https://lunarmodules.github.io/luaexpat/lom.html)
 data and extract the data in the form you want:
 
     require 'pl'
@@ -960,7 +960,7 @@ Getting the names of the providers per-country is straightforward:
 #### Generating XML with 'xmlification'
 
 This feature is inspired by the `htmlify` function used by
-[Orbit](http://keplerproject.github.com/orbit/) to simplify HTML generation,
+[Orbit](https://keplerproject.github.io/orbit/) to simplify HTML generation,
 except that no function environment magic is used; the `tags` function returns a
 set of _constructors_ for elements of the given tag names.
 
@@ -1047,9 +1047,9 @@ extract values from it using a pattern.
 
 A common use of this is parsing the XML result of API queries.  The
 [(undocumented and subsequently discontinued) Google Weather
-API](http://blog.programmableweb.com/2010/02/08/googles-secret-weather-api/) is a
+API](https://blog.programmableweb.com/2010/02/08/googles-secret-weather-api/) is a
 good example. Grabbing the result of
-`http://www.google.com/ig/api?weather=Johannesburg,ZA" we get something like
+`https://www.google.com/ig/api?weather=Johannesburg,ZA" we get something like
 this, after pretty-printing:
 
     <xml_api_reply version='1'>

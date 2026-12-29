@@ -479,8 +479,8 @@ end
 <a name="nn.TableContainers"></a>
 ## Table Containers ##
 While the above containers are used for manipulating input [Tensors](t7tensor.md), table containers are used for manipulating tables :
- * [ConcatTable](table.md#nn.ConcatTable)
- * [ParallelTable](table.md#nn.ParallelTable)
+ * [ConcatTable](t7nntable.md#nn.ConcatTable)
+ * [ParallelTable](t7nntable.md#nn.ParallelTable)
 
 These, along with all other modules for manipulating tables can be found [here](t7nntable.md).
 

@@ -1,6 +1,7 @@
 # Suravi is a distribution of Lua 5.3 and Ravi
 
-Suravi is a work-in-progress distribution of [Lua 5.3](www.lua.org) and [Ravi](https://github.com/dibyendumajumdar/ravi).
+Suravi is a work-in-progress distribution of [Lua 5.3](https://www.lua.org) and [Ravi](https://github.com/dibyendumajumdar/ravi).
+Suravi is also compatible with Lua 5.5.
 
 ## Goals
 
@@ -26,6 +27,7 @@ Library | Description | Status
 [luv](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#libuv) | libuv bindings for Lua. [libuv](https://github.com/libuv/libuv) is a multi-platform C library that provides support for asynchronous I/O based on event loops. | Included
 [Moses](https://github.com/dibyendumajumdar/ravi-moses) | A Lua utility-belt library for functional programming | Included
 [Penlight](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#penlight) | A set of pure Lua libraries focusing on input data handling (such as reading configuration files), functional programming (such as map, reduce, placeholder expressions,etc), and OS path management. Much of the functionality is inspired by the Python standard libraries | Included
+[luasimplex](https://github.com/dibyendumajumdar/ravi-simplex) | An implementation of the simplex method for solving linear programming problems. This version is written for Ravi, and does not run with Lua | Included
 [Paths](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#filename-manipulation-package) | This package provides portable functions and variables to manipulate the file system | Included
 [Torch7](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#torch-packages) | Torch is the main package in Torch7 where data structures for multi-dimensional tensors and mathematical operations over these are defined. Additionally, it provides many utilities for accessing files, serializing objects of arbitrary types and other useful utilities, including a Unit Testing framework | Included
 [Torch7-Autograd](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#autograd-package) | Autograd automatically differentiates native Torch code | Included
@@ -41,7 +43,7 @@ See the Releases page for available downloads.
 # Installation
 
 ## Lua Version and Build Info
-The version of Lua supported by this distro is 5.3.5. The following changes were made to stock Lua:
+The version of Lua supported by this distro is 5.3.6. The following changes were made to stock Lua:
 
 - The LuaJIT `bit` library is included
 - The `LUA_COMPAT_FLOATSTRING` flag is enabled

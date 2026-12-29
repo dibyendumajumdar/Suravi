@@ -129,7 +129,7 @@ there is already `pop` (remove and return last value) and `append` acts like
 `push` (add a value to the end). `push` is provided as an alias for `append`, and
 the other stack operation (size) is simply the size operator `#`.  Queues can
 also be implemented; you use `pop` to take values out of the queue, and `put` to
-insert a value at the begining.
+insert a value at the beginning.
 
 You may derive classes from `List`, and since the list-returning methods
 are covariant, the result of `slice` etc will return lists of the derived type,
@@ -520,7 +520,7 @@ compulsory way to use Penlight table operations.
 Two-dimensional tables are of course easy to represent in Lua, for instance
 `{{1,2},{3,4}}` where we store rows as subtables and index like so `A[col][row]`.
 This is the common representation used by matrix libraries like
-[LuaMatrix](http://lua-users.org/wiki/LuaMatrix). `pl.array2d` does not provide
+[LuaMatrix](https://lua-users.org/wiki/LuaMatrix). `pl.array2d` does not provide
 matrix operations, since that is the job for a specialized library, but rather
 provides generalizations of the higher-level operations provided by `pl.tablex`
 for one-dimensional arrays.

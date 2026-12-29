@@ -237,7 +237,7 @@ size            function: 0x1a4ba20
 If the two objects given as arguments are *Lua* tables (or *Torch7* objects), then returns `true` if and only if the
 tables (or Torch objects) have the same address in memory. Returns `false` in any other cases.
 
-A Torch class is a class created with [`torch.class()`](#TorchClass) or
+A Torch class is a class created with [`torch.class()`](#torch.class) or
 [`torch.newmetatable()`](#torch.newmetatable).
 
 

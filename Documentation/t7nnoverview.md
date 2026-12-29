@@ -1,13 +1,13 @@
 <a name="nn.overview.dok"></a>
 # Overview #
 
-Each module of a network is composed of [Modules](t7nnmodule.md#nn.Modules) and there
+Each module of a network is composed of [Modules](t7nnmodule.md#nn.Module) and there
 are several sub-classes of `Module` available: container classes like
 [Sequential](t7nncontainers.md#nn.Sequential), [Parallel](t7nncontainers.md#nn.Parallel) and
 [Concat](t7nncontainers.md#nn.Concat) , which can contain simple layers like
 [Linear](t7nnsimple.md#nn.Linear), [Mean](t7nnsimple.md#nn.Mean), [Max](t7nnsimple.md#nn.Max) and
 [Reshape](t7nnsimple.md#nn.Reshape), as well as [convolutional layers](t7nnconvolution.md), and [transfer
-functions](transfer.md) like [Tanh](t7nntransfer.md#nn.Tanh).
+functions](t7nntransfer.md) like [Tanh](t7nntransfer.md#nn.Tanh).
 
 Loss functions are implemented as sub-classes of
 [Criterion](t7nncriterion.md#nn.Criterions). They are helpful to train neural network on
@@ -111,7 +111,7 @@ class).
 
 Such a dataset is easily constructed by using Lua tables, but it could be
 any `C` object for example, as long as required operators/methods
-are implemented.  [See an example](t7nncontainers.md#nn.DoItStochasticGradient).
+are implemented.  [See an example](t7nntraining.md#nn.DoItStochasticGradient).
 
 `StochasticGradient` being written in `Lua`, it is extremely easy
 to cut-and-paste it and create a variant to it adapted to your needs

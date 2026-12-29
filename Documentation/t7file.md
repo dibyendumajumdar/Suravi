@@ -3,7 +3,7 @@
 
 This is an _abstract_ class. It defines most methods implemented by its
 child classes, like [DiskFile](t7diskfile.md),
-[MemoryFile](t7emoryfile.md) and [PipeFile](t7pipefile.md).
+[MemoryFile](t7memoryfile.md) and [PipeFile](t7pipefile.md).
 
 Methods defined here are intended for basic read/write functionalities.
 Read/write methods might write in [ASCII](#torch.File.ascii) mode or

@@ -2,7 +2,7 @@
 # Tester #
 
 This class provides a generic unit testing framework. It is already
-being used in [nn](../t7index.md) package to verify the correctness of classes.
+being used in [nn](t7nnindex.md) package to verify the correctness of classes.
 
 The framework is generally used as follows.
 

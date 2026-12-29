@@ -64,7 +64,7 @@ matches an empty string only if it cannot match a single character;
 so, it succeeds only at the end of the subject.
 
 
-LPeg also offers the <a href="re.html">`re` module</a>,
+LPeg also offers the <a href="https://www.inf.puc-rio.br/~roberto/lpeg/re.html">`re` module</a>,
 which implements patterns following a regular-expression style
 (e.g., `[09]+`).
 (This module is 260 lines of Lua code,

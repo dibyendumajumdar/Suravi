@@ -104,7 +104,7 @@ eval function will have their gradients computed. In the example above,
 if the gradients wrt x are needed, then x simply has to be moved into
 params. The params table can be arbitrarily nested.
 
-See more complete examples in [examples](examples/).
+See more complete examples in [examples](https://github.com/dibyendumajumdar/ravi-torch7-autograd/tree/ravi-distro/examples).
 
 Assuming the model defined above, and a training set of `{x,y}` pairs,
 the model can easily be optimized using SGD:
@@ -337,7 +337,7 @@ end
 ### Gradient checks
 
 For ease of mind (and to write proper tests), a simple grad checker
-is provided. See [test.lua](test.lua) for complete examples. In short, it can be
+is provided. See [test.lua](https://github.com/dibyendumajumdar/ravi-torch7-autograd/blob/ravi-distro/test/test.lua) for complete examples. In short, it can be
 used like this:
 
 ```lua

@@ -9,7 +9,7 @@ compiled, to bring the forked libraries up to date, and to make the libraries wo
 
 * Lua is now 5.3.6. It includes the Ravi `defer` statement patch, updated for
   [ravi issue 298](https://github.com/dibyendumajumdar/ravi/issues/298).
-* Ravi is updated to the latest `master` (`98cd0b0c`), including the fix for
+* Ravi is updated to the latest `master` (`a5c013bf`), including the fix for
   [ravi issue 330](https://github.com/dibyendumajumdar/ravi/issues/330).
 
 ### Libraries updated from upstream
@@ -105,12 +105,33 @@ The tests were run with Lua 5.3, Lua 5.5, and Ravi in three modes: JIT off, `rav
 
 `ravi-libuv-luv`, `ravi-luasocket`, `ravi-protobuf` and `ravi-lpeglabel` pass on Linux. With
 Lua 5.3 they were run under the address sanitizer, which found no errors. The `ravi-luasocket`
-client/server test was run only on Windows. The torch libraries have not been tested on Linux.
+client/server test was run only on Windows.
+
+The other libraries, and `ravi-luasocket` including its client/server test, were tested on 29 December
+2026 with Ravi, on Debian with GCC 14.2, in the same three modes as on Windows. Both the Ravi version
+in this repository and a later one (`1ac43db8`) were used, and gave the same results, apart from tests that
+fail at random. LAPACK was not installed, so the tests that need it failed.
+
+| Library | Result |
+|---|---|
+| `ravi-filesystem`, `ravi-simplex` | Pass |
+| `ravi-penlight` | All 47 test and example files that were run pass |
+| `ravi-torch7` | 143 of 164 main tests pass; the other 21, and all of `test_qr.lua`, need LAPACK; 1 of 12 tests in `test_writeObject.lua` fails |
+| `ravi-torch7-nn` | All 212 tests pass, except that `VolumetricDilatedMaxPooling` failed in one run of six |
+| `ravi-torch7-optim` | Passes, except `test_fista.lua`, which needs the `unsup` package, and `test_cmaes.lua`, which needs LAPACK |
+| `ravi-torch7-autograd` | The failures listed under known issues below, and 2 tests that need LAPACK |
+| `ravi-torch-cephes` | 7 of 10 test files fail, as on Windows |
+| `ravi-cjson` | 9 of 105 tests fail |
+| `ravi-moses` | 1 test fails, as on Windows |
 
 With Lua 5.5, only `ravi-penlight` has been tested on Linux. All 51 test and example files pass.
 
 ### Known issues
 
+* **`ravi-torch7` does not compile with GCC 14:** `lib/TH/THRandom.cpp` needs `#include <new>`. The Linux
+  tests above were run with this line added.
+* **`VolumetricDilatedMaxPooling` in `nn`** failed once on Linux. It passed in 194 repeat runs. The cause is
+  not confirmed; the test uses random input.
 * **Nested JIT calls:** Ravi allows about 120 nested calls between JIT compiled functions, and tail
   calls count towards this limit. The `autograd` GRU and LSTM tests, and sometimes the basic
   recurrent network test, fail with "stack overflow" when the JIT is on. They pass with it off.
@@ -126,6 +147,6 @@ With Lua 5.5, only `ravi-penlight` has been tested on Linux. All 51 test and exa
 * Look at supporting tail calls in the JIT backends.
 * Bring over fixes from the PyTorch C code
   ([issue 14](https://github.com/dibyendumajumdar/Suravi/issues/14)).
-* Run the torch tests on Linux.
+* Run the torch tests on Linux with LAPACK installed.
 * Run the other library tests with Lua 5.5 on Linux.
 * Test the libraries with the new Ravi compiler.

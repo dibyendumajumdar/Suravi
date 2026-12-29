@@ -68,7 +68,7 @@ logger:style{'+-', '+-'}
 logger:plot()
 ```
 
-![Logging plot](logger_plot.png)
+![Logging plot](image/logger_plot.png)
 
 If we'd like an interactive visualisation, we can put the `logger:plot()` instruction within the `for` loop, and the chart will be updated at every iteration.
 

@@ -280,7 +280,7 @@ blah blah
 Storages are reference-counted. It means that each time an object (C or the
 Lua state) need to keep a reference over a storage, the corresponding
 storage reference counter will be [increased](#torch.Storage.retain). The
-reference counter is [decreased]((#torch.Storage.free)) when the object
+reference counter is [decreased](#torch.Storage.free) when the object
 does not need the storage anymore.
 
 These methods should be used with extreme care. In general, they should

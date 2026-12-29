@@ -19,13 +19,13 @@ Simple Modules are used for various tasks like adapting Tensor methods and provi
     * [Kmeans](#nn.Kmeans) : [Kmeans](https://en.wikipedia.org/wiki/K-means_clustering) clustering layer;
   * Modules that adapt basic Tensor methods :
     * [Copy](#nn.Copy) : a [copy](t7tensor.md#torch.Tensor.copy) of the input with [type](t7tensor.md#tensor-or-string-typetype) casting ;
-    * [Narrow](#nn.Narrow) : a [narrow](t7tensor.md#tensor-narrowdim-index-size) operation over a given dimension ;
+    * [Narrow](#nn.Narrow) : a [narrow](t7tensor.md#self-narrowdim-index-size) operation over a given dimension ;
     * [Replicate](#nn.Replicate) : [repeats](t7tensor.md#tensor-repeattensorresult-sizes) input `n` times along its first dimension ;
     * [Reshape](#nn.Reshape) : a [reshape](t7maths.md#res-torchreshaperes-x-m-n) of the inputs ;
     * [View](#nn.View) : a [view](t7tensor.md#result-viewresult-tensor-sizes) of the inputs ;
     * [Contiguous](#nn.Contiguous) : [contiguous](t7tensor.md#tensor-contiguous) of the inputs ;
     * [Select](#nn.Select) : a [select](t7tensor.md#tensor-selectdim-index) over a given dimension ;
-    * [MaskedSelect](#nn.MaskedSelect) : a [masked select](t7tensor.md#tensor-maskedselect-index) module performs the torch.maskedSelect operation ;
+    * [MaskedSelect](#nn.MaskedSelect) : a [masked select](t7tensor.md#tensor-maskedselectmask) module performs the torch.maskedSelect operation ;
     * [Index](#nn.Index) : a [index](t7tensor.md#tensor-indexdim-index) over a given dimension ;
     * [Squeeze](#nn.Squeeze) : [squeezes](t7tensor.md#tensor-squeezedim) the input;
     * [Unsqueeze](#nn.Unsqueeze) : unsqueeze the input, i.e., insert singleton dimension;
@@ -34,16 +34,16 @@ Simple Modules are used for various tasks like adapting Tensor methods and provi
     * [AddConstant](t7nntransfer.md#addconstant) : adding a constant ;
     * [MulConstant](t7nntransfer.md#mulconstant) : multiplying a constant ;
     * [Max](#nn.Max) : a [max](t7maths.md#torch.max) operation over a given dimension ;
-    * [Min](#nn.Min) : a [min](t7maths.md#torchminresval-resind-x) operation over a given dimension ;
+    * [Min](#nn.Min) : a [min](t7maths.md#torch.min) operation over a given dimension ;
     * [Mean](#nn.Mean) : a [mean](https://github.com/torch/torch7/blob/master/doc/maths.md#res-torchmeanres-x-dim) operation over a given dimension ;
     * [Sum](#nn.Sum) : a [sum](t7maths.md#res-torchsumres-x) operation over a given dimension ;
     * [Exp](#nn.Exp) : an element-wise [exp](t7maths.md#res-torchexpres-x) operation ;
     * [Log](#nn.Log) : an element-wise [log](t7maths.md#res-torchlogres-x) operation ;
     * [Abs](#nn.Abs) : an element-wise [abs](t7maths.md#res-torchabsres-x) operation ;
-    * [Power](#nn.Power) : an element-wise [pow](t7maths.md#res-torchpowres-x) operation ;
+    * [Power](#nn.Power) : an element-wise [pow](t7maths.md#torch.pow) operation ;
     * [Square](#nn.Square) : an element-wise square operation ;
     * [Sqrt](#nn.Sqrt) : an element-wise [sqrt](t7maths.md#res-torchsqrtres-x) operation ;
-    * [Clamp](#nn.Clamp) : an element-wise [clamp](t7maths.md#res-torchclampres-tensor1-min_value-max_value) operation ;
+    * [Clamp](#nn.Clamp) : an element-wise [clamp](t7maths.md#torch.clamp) operation ;
     * [Normalize](#nn.Normalize) : normalizes the input to have unit `L_p` norm ;
     * [MM](#nn.MM) : matrix-matrix multiplication (also supports batches of matrices) ;
   * Miscellaneous Modules :
@@ -810,7 +810,7 @@ The default is false.
 module = nn.Narrow(dimension, offset, length)
 ```
 
-Narrow is application of [narrow](t7tensor.md#tensor-narrowdim-index-size) operation in a module. The module further supports negative `length`, `dim` and `offset` to handle inputs of unknown size.
+Narrow is application of [narrow](t7tensor.md#self-narrowdim-index-size) operation in a module. The module further supports negative `length`, `dim` and `offset` to handle inputs of unknown size.
 
 ```lua
 > x = torch.rand(4, 5)

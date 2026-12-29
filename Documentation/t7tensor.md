@@ -1008,7 +1008,7 @@ Fill the tensor with zeros.
 __When resizing to a larger size__, the underlying [Storage](t7storage.md) is resized to fit
 all the elements of the `Tensor`.
 
-__When resizing to a smaller size__, the underlying [Storage](#Storage) is not resized.
+__When resizing to a smaller size__, the underlying [Storage](t7storage.md) is not resized.
 
 __Important note:__ the content of a `Tensor` after resizing is _undetermined_ as [strides](#torch.Tensor.stride)
 might have been completely changed. In particular, _the elements of the resized tensor are contiguous in memory_.
@@ -2409,7 +2409,7 @@ for the members of the tensor
 Tensors are reference-counted. It means that each time an object (C or the
 Lua state) need to keep a reference over a tensor, the corresponding
 tensor reference counter will be [increased](#torch.Tensor.retain). The
-reference counter is [decreased]((#torch.Tensor.free)) when the object
+reference counter is [decreased](#torch.Tensor.free) when the object
 does not need the tensor anymore.
 
 These methods should be used with extreme care. In general, they should

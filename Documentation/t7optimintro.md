@@ -139,7 +139,7 @@ These flattened `Tensor`s have the following characteristics:
 
 It will look something like this:
 
-![Parameter flattening](image/parameterflattening.png?raw=true "Parameter Flattening")
+![Parameter flattening](image/parameterflattening.png "Parameter Flattening")
 
 > Note that flattening the parameters redefines the `weight` and `bias` `Tensor`s for all the network modules in our network model.
 > Therefore, any pre-existing references to the original model layer `weight` and `bias` `Tensor`s will no longer point to the model `weight` and `bias` `Tensor`s, after flattening.
@@ -148,8 +148,8 @@ It will look something like this:
 ### Training ###
 
 Now that we have created our model, our training set, and prepared the flattened network parameters, we can train using `optim`.
-`optim` provides [various training algorithms](doc/t7optimalgos.md).
-We will use the stochastic gradient descent algorithm [SGD](doc/t7optimalgos.md#x-sgdopfunc-x-state).
+`optim` provides [various training algorithms](t7optimalgos.md).
+We will use the stochastic gradient descent algorithm [SGD](t7optimalgos.md#sgdopfunc-x-config-state).
 We need to provide the learning rate, via an optimization state table:
 
 ```lua

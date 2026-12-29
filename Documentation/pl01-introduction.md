@@ -41,10 +41,10 @@ the order, so that the function is passed the value and then the key. Although
 perverse, this matches the intended use better.
 
 The only important external dependence of Penlight is
-[LuaFileSystem](http://keplerproject.github.com/luafilesystem/manual.html)
+[LuaFileSystem](https://lunarmodules.github.io/luafilesystem/manual.html)
 (`lfs`), and if you want `dir.copyfile` to work cleanly on Windows, you will need
-either [alien](http://alien.luaforge.net/) or be using
-[LuaJIT](http://luajit.org) as well. (The fallback is to call the equivalent
+either [alien](https://github.com/mascarenhas/alien) or be using
+[LuaJIT](https://luajit.org) as well. (The fallback is to call the equivalent
 shell commands.)
 
 ### To Inject or not to Inject?
@@ -175,7 +175,7 @@ For example,
 
     return M
 
-If you were to accidently type `mymod.Answer()`, then you would get a runtime
+If you were to accidentally type `mymod.Answer()`, then you would get a runtime
 error: "variable 'Answer' is not declared in 'mymod'".
 
 This can be applied to existing modules. You may desire to have the same level
@@ -231,7 +231,7 @@ a function to all elements of a list is a common operation:
         res[i] = fun(ls[i])
     end
 
-This can be efficiently and succintly expressed as `ls:map(fun)`. Not only is
+This can be efficiently and succinctly expressed as `ls:map(fun)`. Not only is
 there less typing but the intention of the code is clearer. If readers of your
 code spend too much time trying to guess your intention by analyzing your loops,
 then you have failed to express yourself clearly. Similarly, `ls:filter('>',0)`
@@ -311,7 +311,7 @@ upfront, since in general you won't know what values are needed.
 
 Penlight is fully compatible with Lua 5.1, 5.2 and LuaJIT 2. To ensure this,
 `utils` also defines the global Lua 5.2
-[load](http://www.lua.org/work/doc/manual.html#pdf-load) function as `utils.load`
+[load](https://www.lua.org/work/doc/manual.html#pdf-load) function as `utils.load`
 
  * the input (either a string or a function)
  * the source name used in debug information
@@ -330,7 +330,7 @@ for functions which don't access any globals.
 
 `app.parse_args` is a simple command-line argument parser. If called without any
 arguments, it tries to use the global `arg` array.  It returns the _flags_
-(options begining with '-') as a table of name/value pairs, and the _arguments_
+(options beginning with '-') as a table of name/value pairs, and the _arguments_
 as an array.  It knows about long GNU-style flag names, e.g. `--value`, and
 groups of short flags are understood, so that `-ab` is short for `-a -b`. The
 flags result would then look like `{value=true,a=true,b=true}`.
@@ -483,7 +483,7 @@ if no `__tostring` method is explicitly defined.
 So `Alice = class(); Alice._name = 'Alice'` is exactly the same as `class.Alice()`.
 
 This useful notation is borrowed from Hugo Etchegoyen's
-[classlib](http://lua-users.org/wiki/MultipleInheritanceClasses) which further
+[classlib](https://lua-users.org/wiki/MultipleInheritanceClasses) which further
 extends this concept to allow for multiple inheritance. Notice that the
 more convenient form puts the class name in the _current environment_! That is,
 you may use it safely within modules using the old-fashioned `module()`

@@ -1,6 +1,6 @@
 # Build instructions
 
-* Very simple build scripts are in https://github.com/dibyendumajumdar/ravi-distro/tree/master/build.
+* Very simple build scripts are in https://github.com/dibyendumajumdar/Suravi/tree/master/build.
 
 ### External dependencies
 
@@ -15,8 +15,8 @@ Have a look at the [Dockerfile](https://github.com/dibyendumajumdar/Suravi/blob/
 
 #### Windows 10
 
-* Decide on the home folder for the distro. Edit the build script to relect your choice.
-* Clone the respository and update the submodules.
+* Decide on the home folder for the distro. Edit the build script to reflect your choice.
+* Clone the repository and update the submodules.
 
 ```
 git clone --recurse-submodules https://github.com/dibyendumajumdar/Suravi.git

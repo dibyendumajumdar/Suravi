@@ -52,7 +52,7 @@ The state variable [`self.output`](#nn.Criterion.output) should be updated after
 ### [gradInput] backward(input, target) ###
 
 Given an `input` and a `target`, compute the gradients of the loss function associated to the criterion and return the result.
-In general `input`, `target` and `gradInput` are [`Tensor`s](..:torch:tensor), but some specific criterions might require some other type of object.
+In general `input`, `target` and `gradInput` are [`Tensor`s](t7tensor.md), but some specific criterions might require some other type of object.
 
 The state variable [`self.gradInput`](#nn.Criterion.gradInput) should be updated after a call to `backward()`.
 
@@ -106,7 +106,7 @@ This is particularly useful when you have an unbalanced training set.
 The `input` given through a `forward()` is expected to contain _log-probabilities_ of each class: `input` has to be a 1D `Tensor` of size `n`.
 Obtaining log-probabilities in a neural network is easily achieved by adding a [`LogSoftMax`](t7nntransfer.md#nn.LogSoftMax) layer in the last layer of your neural network.
 You may use [`CrossEntropyCriterion`](#nn.CrossEntropyCriterion) instead, if you prefer not to add an extra layer to your network.
-This criterion expects a class index (1 to the number of class) as `target` when calling [`forward(input, target`)](#nn.CriterionForward) and [`backward(input, target)`](#nn.CriterionBackward).
+This criterion expects a class index (1 to the number of class) as `target` when calling [`forward(input, target)`](#nn.Criterion.forward) and [`backward(input, target)`](#nn.Criterion.backward).
 
 The loss can be described as:
 
@@ -154,13 +154,13 @@ By default, the losses are averaged over observations for each minibatch. Howeve
 criterion = nn.CrossEntropyCriterion([weights])
 ```
 
-This criterion combines [`LogSoftMax`](#nn.LogSoftMax) and [`ClassNLLCriterion`](#nn.ClassNLLCriterion) in one single class.
+This criterion combines [`LogSoftMax`](t7nntransfer.md#nn.LogSoftMax) and [`ClassNLLCriterion`](#nn.ClassNLLCriterion) in one single class.
 
 It is useful to train a classification problem with `n` classes.
 If provided, the optional argument `weights` should be a 1D `Tensor` assigning weight to each of the classes. This is particularly useful when you have an unbalanced training set.
 
 The `input` given through a `forward()` is expected to contain scores for each class: `input` has to be a 1D `Tensor` of size `n`.
-This criterion expect a class index (1 to the number of class) as `target` when calling [`forward(input, target)`](#nn.CriterionForward) and [`backward(input, target)`](#nn.CriterionBackward).
+This criterion expect a class index (1 to the number of class) as `target` when calling [`forward(input, target)`](#nn.Criterion.forward) and [`backward(input, target)`](#nn.Criterion.backward).
 
 The loss can be described as:
 
@@ -239,7 +239,7 @@ The [Kullback–Leibler divergence](http://en.wikipedia.org/wiki/Kullback%E2%80%
 KL divergence is a useful distance measure for continuous distributions and is often useful when performing direct regression over the space of (discretely sampled) continuous output distributions.
 As with ClassNLLCriterion, the `input` given through a `forward()` is expected to contain _log-probabilities_, however unlike ClassNLLCriterion, `input` is not restricted to a 1D or 2D vector (as the criterion is applied element-wise).
 
-This criterion expect a `target` `Tensor` of the same size as the `input` `Tensor` when calling [`forward(input, target)`](#nn.CriterionForward) and [`backward(input, target)`](#nn.CriterionBackward).
+This criterion expect a `target` `Tensor` of the same size as the `input` `Tensor` when calling [`forward(input, target)`](#nn.Criterion.forward) and [`backward(input, target)`](#nn.Criterion.backward).
 
 The loss can be described as:
 

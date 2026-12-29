@@ -3,8 +3,8 @@
 
 Training a neural network is easy with a [simple `for` loop](#nn.DoItYourself).  Typically however we would
 use the `optim` optimizer, which implements some cool functionalities, like Nesterov momentum,
-[adagrad](t7optalgos.md#optim.adagrad) and
-[adam](t7optalgos.md#optim.adam).
+[adagrad](t7optimalgos.md#optim.adagrad) and
+[adam](t7optimalgos.md#optim.adam).
 
 We will demonstrate using a for-loop first, to show the low-level view of what happens in training.  [StochasticGradient](#nn.StochasticGradient), a simple class
 which does the job for you, is provided as standard.  Finally, [`optim`](https://github.com/torch/optim) is a powerful module,
@@ -100,7 +100,7 @@ You should see something like:
 <a name="nn.StochasticGradient.dok"></a>
 ## StochasticGradient ##
 
-`StochasticGradient` is a high-level class for training [neural networks](#nn.Module), using a stochastic gradient
+`StochasticGradient` is a high-level class for training [neural networks](t7nnmodule.md#nn.Module), using a stochastic gradient
 algorithm. This class is [serializable](t7serialization.md#serialization).
 
 <a name="nn.StochasticGradient"></a>

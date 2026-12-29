@@ -1552,7 +1552,7 @@ Linear interpolation of two scalars or tensors based on a weight: `res = a + wei
 It is possible to use basic mathematical operators like `+`, `-`, `/`, `*` and `%` with `Tensor`s.
 These operators are provided as a convenience.
 While they might be handy, they create and return a new `Tensor` containing the results.
-They are thus not as fast as the operations available in the [previous section](#torch.BasicOperations.dok).
+They are thus not as fast as the operations available in the [previous section](#basic-operations).
 
 Another important point to note is that these operators are only overloaded when the first operand is a `Tensor`.
 For example, this will NOT work:

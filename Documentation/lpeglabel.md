@@ -87,14 +87,14 @@ not propagate `l`, or calls its associated recovery rule.
 
 #### <a name="re-t"></a><code>%{l}</code>
 
-Syntax of *relabel* module. Equivalent to `lpeg.T(l)`.
+Syntax of *relabel* module. Equivalent to `lpeglabel.T(l)`.
 
 Label `l` must be a valid identifier name.
 
 #### <a name="re-pow"></a><code>p^l</code>
 
 Syntax of *relabel* module. The pattern `p^l` is equivalent
-to `p / lpeglabel.T(l)`.
+to `p + lpeglabel.T(l)`.
 
 Label `l` must be a valid identifier name.
 
@@ -486,5 +486,5 @@ its initial rule.
 
 In case your grammar has many regular and recovery rules,
 you may get an error message such as grammar: <em>has too many rules</em>.
-In this case, we need to change *MAXRULES* in `lptypes.h`.
+In this case, we need to change *MAXRULES* in `lpltypes.h`.
   

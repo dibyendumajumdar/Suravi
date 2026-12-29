@@ -141,6 +141,34 @@ Returns a random real number according to uniform distribution on `[a,b)`. By de
 Returns a random real number according to a normal distribution with the given `mean` and standard deviation `stdv`.
 `stdv` must be positive.
 
+<a name="torch.normal.tensors"></a>
+### [res] torch.normal([res,] [gen,] means, stdvs) ###
+### [res] torch.normal([res,] [gen,] mean, stdvs) ###
+### [res] torch.normal(res, [gen,] means, stdv) ###
+
+Returns a `Tensor` of random numbers, where each element has its own mean and/or standard deviation.
+`means` and `stdvs` are `Tensor`s (`FloatTensor` or `DoubleTensor`, of the same type); `mean` and `stdv` are numbers.
+The result has the size of `means` (or of `stdvs` when the mean is a number). When both are `Tensor`s they must have the same number of elements.
+
+```lua
+> torch.normal(torch.Tensor{0, 100, 1000}, torch.Tensor{0.1, 0.1, 0.1})
+  -0.1028
+  99.9437
+ 999.9108
+[torch.DoubleTensor of size 3]
+```
+
+In the last form the result `res` must be given, because `torch.normal(x, mean)` already means
+"fill the `Tensor` `x` with numbers of that mean" (see [the Tensor method](t7tensor.md)).
+
+<a name="torch.standardGamma"></a>
+### [res] torch.standardGamma([res,] [gen,] alpha) ###
+
+Returns a `Tensor` of the size of `alpha`, where each element is a random number from the
+[gamma distribution](https://en.wikipedia.org/wiki/Gamma_distribution) with shape `alpha[i]` and scale 1.
+`alpha` is a `FloatTensor` or `DoubleTensor` with positive elements.
+For another scale, multiply the result by the scale.
+
 <a name="torch.exponential"></a>
 ### [number] exponential([gen,] lambda) ###
 

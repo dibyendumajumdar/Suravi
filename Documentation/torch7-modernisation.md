@@ -81,21 +81,35 @@ Left for later, as they are optional:
   changes results slightly because it uses an approximate `exp`)
 * the Windows event object that keeps a shared memory mapping alive between processes (`THAllocator.c`)
 
-### 3. TH functions that exist in C but Lua cannot call
+### 3. TH functions that exist in C but Lua could not call (done in phase 2)
 
-These came in with the 2018 merge but were never added to `TensorMath.lua`:
+These came in with the 2018 merge but were never added to `TensorMath.lua`. Now exposed, with
+tests in `test/test.lua` and documentation:
 
-* maths: `lgamma`, `digamma`, `trigamma`, `polygamma`, `erf`, `erfinv`, `expm1`
-* indexing: `take`, `scatterAdd`
-* construction: `zerosLike`, `onesLike`
-* LAPACK: `btrifact`, `btrisolve` (batched LU factorisation and solve), `gesvd2`
-* random: `standard_gamma`, `normal` with tensors of means and standard deviations,
-  `bernoulli` with a probability tensor of the same type, `clampedRandom`, `cappedRandom`
-* reductions over everything: `stdall`, `varall`, `medianall`, `logicalall`, `logicalany`
-  (to check whether the Lua wrappers reach these already by another name)
+| Lua function | TH function | Notes |
+|---|---|---|
+| `torch.expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `trigamma` | same names | float and double tensors, and numbers |
+| `torch.polygamma(n, x)` | `polygamma` | only n = 0 and n = 1 are implemented in TH |
+| `torch.zerosLike`, `torch.onesLike` | same names | all tensor types |
+| `torch.arange(x, y [, step])` | `arange` | like `range` but `y` is not included |
+| `torch.take(x, index)` | `take` | positions are 1 to `nElement`; a small C wrapper checks the index and converts it without changing it |
+| `x:scatterAdd(dim, index, src)` | `scatterAdd` | |
+| `torch.normal` with tensors | `normal_means`, `normal_stddevs`, `normal_means_stddevs` | with a tensor of means and a number for the deviation the result must be given, since `torch.normal(x, mean)` already means "fill x" |
+| `torch.standardGamma(alpha)` | `standard_gamma` | |
+| `torch.btrifact`, `torch.btrisolve` | same names | batched LU; always with pivoting, as TH has no other |
 
-Each needs a `wrap` entry in `TensorMath.lua`, a test in `test/test.lua` and an entry in
-`Documentation/t7maths.md`. This is probably the best value for the least risk.
+Not exposed, with the reason:
+
+* `stdall`, `varall`, `logicalall`, `logicalany`: were already reachable as `std()`, `var()`, `all()`, `any()`
+* `medianall`: `torch.median(x)` without a dimension already means "along the last dimension"
+* `clampedRandom`, `cappedRandom`: `x:random(a, b)` does this in Lua, with 1-based inclusive bounds
+* `bernoulli_Tensor`: `bernoulli` already accepts a `FloatTensor` or `DoubleTensor` of probabilities
+* `gesvd2`, `add_scaled`, `sub_scaled`, `dirichlet_grad`: helpers for other code (PyTorch autograd), not useful alone
+
+Bug found on the way: `scatter` (since the 2018 merge) and `scatterAdd` accepted an index smaller than
+the destination in the dimensions other than `dim`, and then read beyond the end of the index.
+PyTorch v0.4.0 has the same flaw. Fixed by narrowing the destination and the source to the size of the
+index before the loop, so a smaller index now works as described.
 
 ### 4. THNN: still at Oct 2017; this is the largest piece
 
@@ -168,7 +182,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | Phase | Work | Size |
 |---|---|---|
 | 1 (done) | TH fixes and `log10` / `log2` from section 2 | small |
-| 2 | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
+| 2 (done) | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
 | 3a | THNN files with unchanged interface: review and take the fixes | medium |
 | 3b | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
 | 3c | New THNN functions with new Lua modules, tests and docs | medium |
@@ -229,3 +243,12 @@ pragmas, and new exported symbols.
 |---|---|---|---|
 | 29 Dec 2026 | - | Survey and plan written | this document |
 | 29 Dec 2026 | 1 | TH fixes, `torch.log10`, `torch.log2`. Tested: Debian Lua 5.5 (torch 177 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter and JIT (torch, nn), Windows Lua 5.5 (torch, nn). `digamma` checked in C against known values. Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `b74d493` |
+| 29 Dec 2026 | 2 | New Lua functions (section 3) and the `scatter` / `scatterAdd` small index fix. Tested: Debian Lua 5.5 (torch 192 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter (torch, nn) and JIT (torch; nn passed except the flaky `LookupTable` test, see below), Windows Lua 5.5 (torch 192, nn 212). Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `2fc7921` |
+
+## Known flaky test
+
+`nn.test` `LookupTable` fails now and then with "unexpected norm after renorm". The test picks the
+norm type with `math.random()`; when that is below about 0.002 the p-norm overflows to `inf` and the
+check fails. It happens in roughly 1 run in 500, on any platform and on the `1.0-Beta9` baseline too
+(reproduced on Debian with Lua 5.5, 29 Dec 2026). It is a fault of the test, not of the library.
+To be fixed in `ravi-torch7-nn` during phase 3 by keeping the random norm type away from 0.

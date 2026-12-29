@@ -322,6 +322,18 @@ You can also allocate memory and reuse it for the state table.
 For more than `4` dimensions, you can use a storage as argument: `y = torch.ones(torch.LongStorage{m, n, k, l, o})`.
 
 
+<a name="torch.zerosLike"></a>
+### [res] torch.zerosLike([res,] x) ###
+<a name="torch.zerosLike"></a>
+
+`y = torch.zerosLike(x)` returns a `Tensor` filled with 0, of the same type and size as `x`.
+
+<a name="torch.onesLike"></a>
+### [res] torch.onesLike([res,] x) ###
+<a name="torch.onesLike"></a>
+
+`y = torch.onesLike(x)` returns a `Tensor` filled with 1, of the same type and size as `x`.
+
 <a name="torch.rand"></a>
 ### [res] torch.rand([res,] [gen,] m [,n...]) ###
 <a name="torch.rand"></a>
@@ -365,6 +377,29 @@ For more than 4 dimensions, you can use a storage as argument: `y = torch.randn(
  3.2000
  4.4000
 [torch.DoubleTensor of size 3]
+```
+
+
+<a name="torch.arange"></a>
+### [res] torch.arange([res,] x, y [,step]) ###
+<a name="torch.arange"></a>
+
+`y = torch.arange(x, y)` is like [torch.range](#torch.range), except that `y` itself is not included.
+It returns a `Tensor` of size `ceil((y - x) / step)` with values from `x` up to but not including `y`, with step `step` (default to 1).
+
+```lua
+> torch.arange(2, 5)
+ 2
+ 3
+ 4
+[torch.DoubleTensor of size 3]
+
+> torch.arange(0, 1, 0.25)
+ 0.0000
+ 0.2500
+ 0.5000
+ 0.7500
+[torch.DoubleTensor of size 4]
 ```
 
 
@@ -552,6 +587,78 @@ This function is more accurate than [`log`](#torch.log) for small values of `x`.
 `y = torch.log2(x)` returns a new `Tensor` with the base 2 logarithm of the elements of `x`.
 
 `x:log2()` replaces all elements in-place with the base 2 logarithm of the elements of `x`.
+
+
+<a name="torch.expm1"></a>
+### [res] torch.expm1([res,] x) ###
+<a name="torch.expm1"></a>
+
+`y = torch.expm1(x)` returns a new `Tensor` with `exp(x) - 1` for each element of `x`.
+
+`x:expm1()` replaces all elements in-place.
+This function is more accurate than `torch.exp(x) - 1` for small values of `x`.
+
+
+<a name="torch.erf"></a>
+### [res] torch.erf([res,] x) ###
+<a name="torch.erf"></a>
+
+`y = torch.erf(x)` returns a new `Tensor` with the [error function](https://en.wikipedia.org/wiki/Error_function) of the elements of `x`.
+
+`x:erf()` replaces all elements in-place with their error function.
+
+
+<a name="torch.erfinv"></a>
+### [res] torch.erfinv([res,] x) ###
+<a name="torch.erfinv"></a>
+
+`y = torch.erfinv(x)` returns a new `Tensor` with the inverse error function of the elements of `x`, so that `torch.erf(torch.erfinv(x))` is `x`.
+The elements of `x` must be between -1 and 1. The result is `inf` for 1, `-inf` for -1 and `nan` outside that range.
+
+`x:erfinv()` replaces all elements in-place.
+
+
+<a name="torch.lgamma"></a>
+### [res] torch.lgamma([res,] x) ###
+<a name="torch.lgamma"></a>
+
+`y = torch.lgamma(x)` returns a new `Tensor` with the natural logarithm of the absolute value of the
+[gamma function](https://en.wikipedia.org/wiki/Gamma_function) of the elements of `x`.
+
+`x:lgamma()` replaces all elements in-place.
+
+
+<a name="torch.digamma"></a>
+### [res] torch.digamma([res,] x) ###
+<a name="torch.digamma"></a>
+
+`y = torch.digamma(x)` returns a new `Tensor` with the [digamma function](https://en.wikipedia.org/wiki/Digamma_function)
+of the elements of `x`. This is the derivative of `lgamma`. The result is `inf` at 0 and at negative whole numbers.
+
+`x:digamma()` replaces all elements in-place.
+
+
+<a name="torch.trigamma"></a>
+### [res] torch.trigamma([res,] x) ###
+<a name="torch.trigamma"></a>
+
+`y = torch.trigamma(x)` returns a new `Tensor` with the trigamma function of the elements of `x`.
+This is the derivative of `digamma`.
+
+`x:trigamma()` replaces all elements in-place.
+
+
+<a name="torch.polygamma"></a>
+### [res] torch.polygamma([res,] n, x) ###
+<a name="torch.polygamma"></a>
+
+`y = torch.polygamma(n, x)` returns a new `Tensor` with the `n`-th derivative of the digamma function of the elements of `x`.
+Only `n = 0` ([digamma](#torch.digamma)) and `n = 1` ([trigamma](#torch.trigamma)) are implemented.
+
+`x:polygamma(n)` replaces all elements in-place.
+
+These functions (`expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `trigamma`, `polygamma`) are available for
+`FloatTensor` and `DoubleTensor`. All except `polygamma` also accept a number and then return a number.
 
 
 <a name="torch.neg"></a>
@@ -2531,6 +2638,40 @@ If tensors `res` and `piv` (an `IntTensor`) are provided, the resulting decompos
 > (Ap - A):norm()
 1.5731560566382e-16
 ```
+
+<a name="torch.btrifact"></a>
+### torch.btrifact([resLU, respivots, resinfo,] A) ###
+<a name="torch.btrifact"></a>
+
+Batch LU factorisation. `A` is a 3D `Tensor` of size `b x n x n` that holds `b` square matrices.
+Each one is factorised as `P * L * U` with partial pivoting.
+
+`LU, pivots, info = torch.btrifact(A)` returns:
+
+  * `LU`, of the same size as `A`: for each matrix, `U` in the upper triangle and `L` below the diagonal (the diagonal of `L` is all 1 and is not stored);
+  * `pivots`, an `IntTensor` of size `b x n`: row `i` of a matrix was swapped with row `pivots[k][i]`;
+  * `info`, an `IntTensor` of size `b`: 0 where the factorisation succeeded, and a positive number where the matrix is singular.
+
+A singular matrix is reported in `info` and does not raise an error.
+
+<a name="torch.btrisolve"></a>
+### [res] torch.btrisolve([res,] B, LU, pivots) ###
+<a name="torch.btrisolve"></a>
+
+Solves the `b` systems `A[k] * X[k] = B[k]`, using the factorisation `LU, pivots` of `A` returned by [torch.btrifact](#torch.btrifact).
+`B` is of size `b x n` (one right-hand side for each matrix) or `b x n x k` (`k` right-hand sides for each matrix). The result has the size of `B`.
+
+```lua
+> A = torch.randn(4, 3, 3)
+> B = torch.randn(4, 3)
+> LU, pivots, info = torch.btrifact(A)
+> X = torch.btrisolve(B, LU, pivots)
+> (torch.bmm(A, X:view(4, 3, 1)):view(4, 3) - B):abs():max()
+1.3322676295502e-15
+```
+
+This is faster than calling [torch.gesv](#torch.gesv) on each matrix when there are many small matrices,
+and the factorisation can be reused for several `B`.
 
 <a name="torch.potrs"></a>
 ### torch.potrs([res,] B, chol [, 'U' or 'L'] ) ###

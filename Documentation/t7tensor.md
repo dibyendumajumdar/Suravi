@@ -1447,6 +1447,23 @@ x:indexFill(2,torch.LongTensor{4,2},-10)
 
 ```
 
+<a name="torch.Tensor.take"></a>
+### [Tensor] take(index) ###
+
+Returns a new `Tensor` with the elements of `self` at the positions given by the `LongTensor` `index`.
+The positions count the elements of `self` as if it were one long vector, row by row, from 1 to `self:nElement()`.
+The result has the size of `index`. `torch.take([res,] x, index)` does the same, optionally into `res`.
+
+```lua
+x = torch.Tensor{{10, 20, 30}, {40, 50, 60}}
+> x:take(torch.LongTensor{{1, 6}, {4, 2}})
+ 10  60
+ 40  20
+[torch.DoubleTensor of size 2x2]
+```
+
+An index outside 1 to `self:nElement()` is an error.
+
 <a name="torch.Tensor.gather"></a>
 ### [Tensor] gather(dim, index) ###
 
@@ -1534,6 +1551,24 @@ z = torch.zeros(2, 4):scatter(2, torch.LongTensor{{3}, {4}}, 1.23)
 [torch.DoubleTensor of size 2x4]
 
 ```
+
+<a name="torch.Tensor.scatterAdd"></a>
+### [Tensor] scatterAdd(dim, index, src) ###
+
+Like [scatter](#torch.Tensor.scatter), but the values from `src` are added to the elements of `self`
+instead of replacing them. Because of that, the same index may appear several times in a row along `dim`:
+all the values are added.
+
+```lua
+> torch.zeros(2, 3):scatterAdd(2, torch.LongTensor{{1, 1, 3}, {2, 2, 2}}, torch.ones(2, 3))
+ 2  0  1
+ 0  3  0
+[torch.DoubleTensor of size 2x3]
+```
+
+For both `scatter` and `scatterAdd`, `index` may be smaller than `self` and `src`: in each dimension it must
+not be larger than `src`, and in the dimensions other than `dim` it must not be larger than `self`.
+Only the part of `self` and `src` that `index` covers is used.
 
 <a name="torch.Tensor.maskedSelect"></a>
 ### [Tensor] maskedSelect(mask) ###

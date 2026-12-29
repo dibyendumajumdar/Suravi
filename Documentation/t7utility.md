@@ -256,6 +256,9 @@ Returns the Lua `table` environment of the given `function` or the given
 of [`lua_setfenv()`](http://www.lua.org/manual/5.1/manual.html#lua_setfenv)
 and [`lua_getfenv()`](http://www.lua.org/manual/5.1/manual.html#lua_getfenv).
 
+Since Lua 5.2 the environment of a function is its `_ENV` upvalue. The global
+table is returned if the function has no such upvalue.
+
 
 <a name="torch.version"></a>
 ### [number] torch.version(object) ###
@@ -294,6 +297,10 @@ Assign `table` as the Lua environment of the given `function` or the given
 `userdata`.  To know more about environments, please read the documentation
 of [`lua_setfenv()`](http://www.lua.org/manual/5.1/manual.html#lua_setfenv)
 and [`lua_getfenv()`](http://www.lua.org/manual/5.1/manual.html#lua_getfenv).
+
+Since Lua 5.2 the environment of a function is its `_ENV` upvalue. Only the given
+function is changed, not others that share the upvalue. The call has no effect if the
+function does not use its environment, and it is an error if it is a C function.
 
 
 <a name="torch.setmetatable"></a>

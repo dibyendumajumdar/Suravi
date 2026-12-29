@@ -102,6 +102,24 @@ ravi run_torch_examples.lua [off|auto|full] [part of a name]
 
 The first argument is the JIT mode. See the README files of the two submodules for how to run a single example.
 
+### Using the real datasets
+
+The examples that use MNIST, CIFAR-10 or the house numbers (SVHN) can also be run on small parts of the real datasets, which are not included:
+
+```
+ravi run_torch_examples.lua [off|auto|full] --data=<folder> [part of a name]
+```
+
+The folder can have any of these; examples whose dataset is missing are skipped:
+
+* `mnist.t7.tgz` and `cifar10.t7.tgz`. The original links no longer work, but the Web Archive has copies of
+  `http://torch7.s3-website-us-east-1.amazonaws.com/data/mnist.t7.tgz` and `.../data/cifar10.t7.tgz`.
+* `housenumbers/train_32x32.t7` and `housenumbers/test_32x32.t7`. To make them, download `train_32x32.mat` and `test_32x32.mat`
+  from http://ufldl.stanford.edu/housenumbers/ into the folder, and run `ravi convert_housenumbers.lua <folder>`.
+  The tutorial `A_datasets/svhn.lua` also needs `extra_32x32.mat` (1.3 GB), which is converted with `ravi convert_housenumbers.lua <folder> extra`.
+
+The script works in the subfolder `suravi-examples`, which can be deleted afterwards.
+
 ## Docker support
 
 Please checkout the Dockerfiles in the repo - they should be self explanatory. 

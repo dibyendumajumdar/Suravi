@@ -16,7 +16,14 @@ compiled, to bring the forked libraries up to date, and to make the libraries wo
 
 * `ravi-torch7-tutorials` and `ravi-torch7-demos` have example programs for the Torch libraries. The script
   `run_torch_examples.lua` makes 28 test runs of them with synthetic datasets. All pass on Windows and Linux,
-  with the JIT off, in auto mode and in full mode. The other examples need packages that Suravi does not have.
+  with the JIT off, in auto mode and in full mode, except that 2 are skipped on Windows because they need JPEG support.
+  The other examples need packages that Suravi does not have.
+
+### New library
+
+* `ravi-torch7-image` is the Torch `image` package, ported to Ravi and Lua 5.3. On Windows it read 64-bit tensor strides
+  as 32-bit numbers, so vertical flips were wrong or crashed; this is fixed. JPEG and PNG files are supported on Linux if
+  `libjpeg` and `libpng` are found, but not on Windows yet. `image.display` needs `qt` and only prints a warning without it.
 
 ### Libraries updated from upstream
 
@@ -115,6 +122,7 @@ The tests were run with Lua 5.3, Lua 5.5, and Ravi in three modes: JIT off, `rav
 | `ravi-torch7-nn` | All 212 tests pass everywhere; see the timeout below |
 | `ravi-torch7-optim` | Passes, except `test_fista.lua`, which needs the `unsup` package |
 | `ravi-torch7-autograd` | Passes with Lua 5.3; see the known issues below for Lua 5.5 and Ravi |
+| `ravi-torch7-image` | 21 tests pass with Lua 5.3 and with Ravi; the other 20 need JPEG or PNG support. Not tested with Lua 5.5 |
 | `ravi-torch-cephes` | 7 of 10 test files fail, everywhere; most of them need the LuaJIT `ffi` library |
 | `ravi-cjson` | 13 of 105 tests fail, everywhere |
 | `ravi-moses` | 1 test fails everywhere; a test that depends on timing often fails with `ravi.auto(true)` |
@@ -140,6 +148,7 @@ all three modes, except where stated.
 | `ravi-torch7-nn` | All 212 tests pass; see the known issue below |
 | `ravi-torch7-optim` | Passes, except `test_fista.lua`, which needs the `unsup` package |
 | `ravi-torch7-autograd` | Passes, except for the known issues below |
+| `ravi-torch7-image` | All 41 tests pass |
 | `ravi-torch-cephes` | 7 of 10 test files fail, as on Windows |
 | `ravi-cjson` | 9 of 105 tests fail |
 | `ravi-moses` | 1 test fails, and a test that depends on timing also failed with `ravi.auto(true)`, as on Windows |

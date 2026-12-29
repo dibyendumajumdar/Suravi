@@ -98,3 +98,19 @@ This package contains several optimization routines and a logger for [Torch](htt
 # AutoGrad package #
 
 The [Autograd](t7autograd.md) package provide automatic differentiation of [Torch](https://github.com/dibyendumajumdar/ravi-torch7) expressions
+
+<a name="image.dok"></a>
+# Image package
+
+This package has functions for processing images, which are tensors of size `nChannel x height x width`:
+
+ * [Saving and loading](t7imagesaveload.md) images as JPEG, PNG, PPM and PGM;
+ * [Simple transformations](t7imagesimpletransform.md) like translation, scaling and rotation;
+ * [Parameterized transformations](t7imageparamtransform.md) like convolutions and warping;
+ * [Simple drawing routines](t7imagedrawing.md) like drawing text or a rectangle on an image;
+ * [Graphical user interfaces](t7imagegui.md), which need the `qt` package. It is not part of Suravi, so `image.display` only prints a warning;
+ * [Color space conversions](t7imagecolorspace.md) from and to RGB, YUV, Lab, and HSL;
+ * [Tensor constructors](t7imagetensorconstruct.md) for test images and for Gaussian and Laplacian kernels.
+
+JPEG and PNG files need the libraries `libjpeg` and `libpng` when Suravi is built. They are not supported on Windows yet,
+so the test images from `image.lena()` and `image.fabio()` are not available there.

@@ -40,6 +40,10 @@ cd ravi-torch7-autograd\test
 ravi test.lua
 cd ..\..
 
+cd ravi-torch7-image
+ravi -limage -e "image.test()"
+cd ..
+
 cd ravi-lpeglabel
 ravi test.lua
 ravi testlabel.lua

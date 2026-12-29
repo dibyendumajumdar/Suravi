@@ -6,7 +6,7 @@ RUN set -x \
     && apt-get install -y tzdata \
     # Install dependencies for Ravi, Torch, luaossl
     # libgomp1 is OpenMP library needed by Torch
-    && apt-get install -y libopenblas-dev libreadline-dev libuv1-dev libssl-dev libgomp1 \
+    && apt-get install -y libopenblas-dev libreadline-dev libuv1-dev libssl-dev libgomp1 libjpeg-dev libpng-dev \
     # Install build tools
     && apt-get install -y git wget zlib1g-dev cmake g++ \
     && mkdir -p ${HOME}/sources \

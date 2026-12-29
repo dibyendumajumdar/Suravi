@@ -3,7 +3,7 @@ FROM alpine:latest
 RUN set -x \
     apk add --no-cache libstdc++ \
     && apk add --no-cache --virtual .build-deps git build-base libtool curl make cmake \
-    && apk add --no-cache openblas-dev readline-dev openssl-dev libgomp libuv-dev \
+    && apk add --no-cache openblas-dev readline-dev openssl-dev libgomp libuv-dev libjpeg-turbo-dev libpng-dev \
     && mkdir /Software \
     && mkdir -p ${HOME}/sources \
     && cd ${HOME}/sources \

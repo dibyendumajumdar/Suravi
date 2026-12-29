@@ -7,6 +7,7 @@
 * BLAS and LAPACK libraries
 * OpenSSL library
 * libuv library
+* libjpeg and libpng (optional): used by `ravi-torch7-image` for JPEG and PNG files. Not used on Windows yet
 * CMake is used as the build system
 
 #### Ubuntu

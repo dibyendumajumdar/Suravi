@@ -34,6 +34,7 @@ Library | Description | Status
 [Torch-Cephes](https://github.com/deepmind/torch-cephes) | Provides and wraps the mathematical functions from the Cephes mathematical library, developed by Stephen L. Moshier | Broken 
 [Torch7-NN](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#neural-network-package) | This package provides an easy and modular way to build and train simple or complex neural networks using Torch | Included
 [Torch7-Optim](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#optimization-package) | This package contains a number of optimization routines for  Torch | Included
+[Torch7-Image](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#image-package) | This package has functions to transform images, and to load and save them. On Windows, JPEG and PNG files are not supported yet | Included
 
 
 # Downloads

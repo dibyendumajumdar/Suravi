@@ -26,7 +26,7 @@ local tutorials, demos = 'ravi-torch7-tutorials', 'ravi-torch7-demos'
 local function accuracy(min) return {'global correct: ([%d.]+)%%', min, 100} end
 
 local examples = {
-   {'getting-started', tutorials, '1_getstarted', 'getstarted.lua', {'basic printing'}},
+   {'getting-started', tutorials, '1_getstarted', 'getstarted.lua', {'basic printing'}, picture = true},
    {'slicing', tutorials, '2_supervised', '--batch A_slicing.lua', {'DoubleTensor of size 5x2'}},
    {'svhn-linear', tutorials, '2_supervised', 'doall.lua -size small -model linear', accuracy(90), 2},
    {'svhn-linear-margin-asgd', tutorials, '2_supervised', 'doall.lua -size small -model linear -loss margin -optimization ASGD', accuracy(80), 2},
@@ -35,7 +35,7 @@ local examples = {
    {'svhn-mlp-mse', tutorials, '2_supervised', 'doall.lua -size small -model mlp -loss mse -learningRate 0.0001', accuracy(80), 2},
    {'svhn-convnet', tutorials, '2_supervised', 'doall.lua -size small -model convnet -type float -learningRate 0.02', accuracy(90), 2},
    {'dropout-gradient', tutorials, '5_newmodules', '0_test_dropout.lua', {'module OK'}},
-   {'dropout', tutorials, '5_newmodules', '1_dropout.lua', {'mse between'}},
+   {'dropout', tutorials, '5_newmodules', '1_dropout.lua', {'mse between'}, picture = true},
    {'data-mnist', tutorials, 'A_datasets', 'mnist.lua', {'visualizing data'}},
    {'data-cifar', tutorials, 'A_datasets', 'cifar10.lua', {'visualizing data'}},
    {'data-svhn', tutorials, 'A_datasets', 'svhn.lua', {'visualizing data'}},
@@ -88,10 +88,18 @@ for _, repo in ipairs{tutorials, demos} do
    end
 end
 
+-- image.lena() needs JPEG or PNG support in the image package
+local pictures = package.searchpath('libjpeg', package.cpath) or package.searchpath('liblua_png', package.cpath)
+
 local count, failed = 0, 0
 for _, example in ipairs(examples) do
    local name, repo, folder, script, test, epochs, option = table.unpack(example, 1, 7)
-   if not filter or name:find(filter, 1, true) then
+   if filter and not name:find(filter, 1, true) then
+      -- not selected
+   elseif example.picture and not pictures then
+      count = count + 1
+      print(string.format('%-6s %-26s       needs JPEG or PNG support in the image package', 'skip', name))
+   else
       count = count + 1
       local up = ('../'):rep(select(2, folder:gsub('/', '')) + 1)
       if epochs then script = script .. ' ' .. (option or '-epochs') .. ' ' .. epochs end

@@ -118,6 +118,16 @@ cmake --build . --config Release --target INSTALL
 if %errorlevel% neq 0 exit /b %errorlevel%
 cd ..\..
 
+cd ravi-torch7-image
+rmdir build /s /q
+mkdir build
+cd build
+cmake -DCMAKE_INSTALL_PREFIX=c:/Software/lua53 -DUSE_LUA53=ON ..
+if %errorlevel% neq 0 exit /b %errorlevel%
+cmake --build . --config Release --target INSTALL
+if %errorlevel% neq 0 exit /b %errorlevel%
+cd ..\..
+
 cd ravi-torch-cephes
 rmdir build /s /q
 mkdir build

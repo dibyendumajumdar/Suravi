@@ -536,6 +536,24 @@ Note that the arctangent of the elements `x` and `y` refers to the signed angle 
 This function is more accurate than [`log`](#torch.log) for small values of `x`.
 
 
+<a name="torch.log10"></a>
+### [res] torch.log10([res,] x) ###
+<a name="torch.log10"></a>
+
+`y = torch.log10(x)` returns a new `Tensor` with the base 10 logarithm of the elements of `x`.
+
+`x:log10()` replaces all elements in-place with the base 10 logarithm of the elements of `x`.
+
+
+<a name="torch.log2"></a>
+### [res] torch.log2([res,] x) ###
+<a name="torch.log2"></a>
+
+`y = torch.log2(x)` returns a new `Tensor` with the base 2 logarithm of the elements of `x`.
+
+`x:log2()` replaces all elements in-place with the base 2 logarithm of the elements of `x`.
+
+
 <a name="torch.neg"></a>
 ### x:neg() ###
 

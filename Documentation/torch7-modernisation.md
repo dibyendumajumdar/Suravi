@@ -56,13 +56,12 @@ To take from v0.4.0:
 | `digamma` rewritten using Cephes; right answers at 0 and negative integers | `THMath.h` | fix |
 | integer `remainder` / `cremainder`: sign test `a*b < 0` can overflow, replaced by `modulo_wrap` | `THTensorMath.c` | fix |
 | `norm` along a dimension: direct paths for p = 1, 2, 3; `normall` for p = 3 | `THTensorMath.c` | speed |
-| `gels`: result resize only when needed (m < n and b is the result) | `THTensorLapack.c` | fix |
 | `scatterAdd` uses the scatter size check | `THTensorMath.c` | fix |
 | `take`: the out of range error reports the right index when run in parallel | `THTensorMath.c` | fix |
 | `bitor` error message said `bitxor` | `THTensorMath.c` | fix |
 | `clampedRandom` casts through `int64_t` | `THTensorRandom.cpp` | fix |
-| `sigmoid` through `THVector` (AVX2 version) | `THTensorMath.c`, `vector/AVX2.cpp` | speed, optional |
-| the rest of `THGeneral.c`, `THAllocator.c`, `THVectorDispatch.cpp`, `THGenerator.h` | | to review one by one |
+| `THTensor_fastGet5d` / `fastSet5d` macros (needed later by THNN) | `THTensorMacros.h` | new |
+| shared memory on Windows: `UnmapViewOfFile` was given the wrong address in the reference counted allocator | `THAllocator.c` | fix |
 
 Not to take, because PyTorch moved the feature into ATen or Python, or because we changed it on purpose:
 
@@ -71,6 +70,16 @@ Not to take, because PyTorch moved the feature into ATen or Python, or because w
 * the mutex in the random generator (we removed it; Lua states are single threaded)
 * `LONG_MAX` in `LongTensor:random()` (we use `INT64_MAX` so Windows gets 63 bits)
 * the `THGeneratorState` struct moving out of `THRandom.h`
+* `gels` result size: PyTorch returns max(m, n) rows, Torch7 returns the n rows of the solution;
+  we keep the Torch7 behaviour
+* heap tracking in `THGeneral.c` (PyTorch removed it; Lua needs it so that tensor memory triggers the GC)
+* `THLog2` / `THLog10` helper functions for old compilers (we call `log2` and `log10` directly)
+
+Left for later, as they are optional:
+
+* `sigmoid` through `THVector` with an AVX2 version for float tensors (speed only, and it
+  changes results slightly because it uses an approximate `exp`)
+* the Windows event object that keeps a shared memory mapping alive between processes (`THAllocator.c`)
 
 ### 3. TH functions that exist in C but Lua cannot call
 
@@ -158,7 +167,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 
 | Phase | Work | Size |
 |---|---|---|
-| 1 | TH fixes and `log10` / `log2` from section 2 | small |
+| 1 (done) | TH fixes and `log10` / `log2` from section 2 | small |
 | 2 | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
 | 3a | THNN files with unchanged interface: review and take the fixes | medium |
 | 3b | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
@@ -219,3 +228,4 @@ pragmas, and new exported symbols.
 | Date | Phase | What | Commits |
 |---|---|---|---|
 | 29 Dec 2026 | - | Survey and plan written | this document |
+| 29 Dec 2026 | 1 | TH fixes, `torch.log10`, `torch.log2`. Tested: Debian Lua 5.5 (torch 177 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter and JIT (torch, nn), Windows Lua 5.5 (torch, nn). `digamma` checked in C against known values. Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `b74d493` |

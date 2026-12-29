@@ -14,7 +14,7 @@ RUN set -x \
     && git clone --recurse-submodules https://github.com/dibyendumajumdar/Suravi.git \
     && cd ${HOME}/sources/Suravi \
     && mkdir /Software \
-    && sh build/linux_build.sh /Software/ravi \
+    && sh build/linux_build.sh /Software/ravi ravi \
     && rm -rf ${HOME}/sources \
     && apt-get remove -y --purge git wget cmake g++ \
     && apt-get autoremove -y \

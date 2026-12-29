@@ -7,8 +7,10 @@ compiled, to bring the forked libraries up to date, and to make the libraries wo
 
 ### Lua and Ravi
 
-* Lua is now 5.3.6. It includes the Ravi `defer` statement patch, updated for
-  [ravi issue 298](https://github.com/dibyendumajumdar/ravi/issues/298).
+* Lua is now 5.5.1, instead of 5.3. It includes the Ravi `defer` statement patch, updated for
+  [ravi issue 298](https://github.com/dibyendumajumdar/ravi/issues/298). Lua 5.3.6 is still available, in the `lua53`
+  branch of the Lua repository. The Lua 5.5 version does not have the `bit` library, the Lua 5.1 and 5.2
+  compatibility flags or the support for Ravi type annotations that the Lua 5.3 version has.
 * Ravi is updated to the latest `master` (`4d3483aa`), including the fix for
   [ravi issue 330](https://github.com/dibyendumajumdar/ravi/issues/330).
 
@@ -59,17 +61,16 @@ Not updated:
 ### Lua 5.5 support
 
 All the libraries except `ravi-simplex`, which is written for Ravi, now work with Lua 5.5 as well
-as Lua 5.3 and Ravi. The same source is used for all of them. The Lua version included in this
-repository is still 5.3.6; Lua 5.5.1, with the `defer` statement patch, is in the `lua55` branch of
-the Lua repository.
+as Lua 5.3 and Ravi. The same source is used for all of them.
 
 These changes in Lua 5.5 affected the libraries:
 
 * Loop variables are read-only. Fixed in `ravi-torch7`, `ravi-torch7-xlua` and the `ravi-cjson`
   benchmark. Penlight 1.15.0 has its own fixes.
 * `math.pow`, `math.sinh`, `math.cosh`, `math.tanh` and the global `unpack` are not available by
-  default. Fixed in `ravi-torch7`, `ravi-torch7-nn`, `ravi-torch7-optim`, `ravi-torch-cephes` and
+  default. Fixed in `ravi-torch7`, `ravi-torch7-nn`, `ravi-torch7-optim`, `ravi-torch7-image`, `ravi-torch-cephes` and
   the `ravi-torch7-autograd` tests.
+* `math.randomseed` does not accept fractional numbers. Fixed in the `ravi-torch7-nn` tests.
 * The C macros `LUA_QL` and `LUA_QS` were removed. Fixed in `ravi-torch-paths`.
 * The length of a table that contains nils can differ. Fixed in the `ravi-cjson` test helper.
 
@@ -95,6 +96,10 @@ These changes in Lua 5.5 affected the libraries:
 
 ### Build
 
+* The build scripts for Linux, CentOS and Mac OSX, and `run_tests.sh`, now use Lua 5.5 by default. Add `ravi` to use
+  Ravi, as before: `sh build/linux_build.sh <path> ravi`. They stop at the first library that fails to build.
+* `build/buildmsvc_lua55.bat` and `run_tests_lua55.bat` replace the Lua 5.3 scripts for Windows.
+* `run_torch_examples.lua` and `convert_housenumbers.lua` run with Lua as well as Ravi.
 * The minimum CMake version is raised to 3.12 where it was older, so that the libraries build
   with CMake 4.
 
@@ -104,8 +109,9 @@ Ravi, Lua 5.3 and all the libraries build on Windows x64 from the submodules in 
 (commit `62b0df4`). The libraries also build with Lua 5.5.1.
 
 On 29 December 2026 `ravi` (`4d3483aa`) and `ravi-torch7` (`9f70204`) were updated. All the libraries were
-then built again, and tested with Ravi on Windows and Linux. The Lua 5.3 and Lua 5.5 tests were not
-repeated.
+then built again, and tested with Ravi on Windows and Linux. After Lua was changed to 5.5.1, all the libraries were
+built again with the Lua build scripts, and tested with Lua 5.5 on Windows and Linux. The Lua 5.3 tests were repeated only for
+`ravi-torch7-nn` and `ravi-torch7-image`.
 
 ### Windows test results
 
@@ -124,7 +130,7 @@ The tests were run with Lua 5.3, Lua 5.5, and Ravi in three modes: JIT off, `rav
 | `ravi-torch7-nn` | All 212 tests pass everywhere; see the timeout below |
 | `ravi-torch7-optim` | Passes, except `test_fista.lua`, which needs the `unsup` package |
 | `ravi-torch7-autograd` | Passes with Lua 5.3; see the known issues below for Lua 5.5 and Ravi |
-| `ravi-torch7-image` | All 41 tests pass with Lua 5.3 and Ravi; not tested with Lua 5.5 |
+| `ravi-torch7-image` | All 41 tests pass everywhere |
 | `ravi-torch-cephes` | 7 of 10 test files fail, everywhere; most of them need the LuaJIT `ffi` library |
 | `ravi-cjson` | 13 of 105 tests fail, everywhere |
 | `ravi-moses` | 1 test fails everywhere; a test that depends on timing often fails with `ravi.auto(true)` |
@@ -155,7 +161,8 @@ all three modes, except where stated.
 | `ravi-cjson` | 9 of 105 tests fail |
 | `ravi-moses` | 1 test fails, and a test that depends on timing also failed with `ravi.auto(true)`, as on Windows |
 
-With Lua 5.5, only `ravi-penlight` has been tested on Linux. All 51 test and example files pass.
+The results with Lua 5.5 on Linux are the same, except that `ravi-simplex` needs Ravi. The Torch examples also pass with Lua 5.5 on
+Windows and Linux: all 28 with the synthetic datasets, and all 15 that can use real datasets.
 
 ### Known issues
 
@@ -176,5 +183,4 @@ With Lua 5.5, only `ravi-penlight` has been tested on Linux. All 51 test and exa
 * Look at supporting tail calls in the JIT backends.
 * Bring over fixes from the PyTorch C code
   ([issue 14](https://github.com/dibyendumajumdar/Suravi/issues/14)).
-* Run the other library tests with Lua 5.5 on Linux.
 * Test the libraries with the new Ravi compiler.

@@ -1,7 +1,7 @@
 [submodule "lua"]
 	path = lua
 	url = https://github.com/dibyendumajumdar/lua.git
-	branch = lua53
+	branch = lua55
 [submodule "ravi"]
 	path = ravi
 	url = https://github.com/dibyendumajumdar/ravi.git

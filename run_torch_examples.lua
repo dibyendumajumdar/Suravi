@@ -3,9 +3,10 @@
 -- small synthetic ones, made on the first run.
 --
 -- Run it from the top folder of Suravi, with the environment set up:
+--    lua run_torch_examples.lua [--data=<folder>] [part of a name]
 --    ravi run_torch_examples.lua [off|auto|full] [--data=<folder>] [part of a name]
 --
--- The first argument is the JIT mode (default: auto). Ends with exit code 1
+-- With Ravi, the first argument is the JIT mode (default: auto). Ends with exit code 1
 -- if an example fails.
 --
 -- With --data, the examples that use MNIST, CIFAR-10 or the house numbers are run
@@ -243,5 +244,5 @@ for _, example in ipairs(examples) do
    end
 end
 
-print(string.format('JIT %s: %d examples, %d failed', mode, count, failed))
+print(string.format('%s: %d examples, %d failed', ravi and 'JIT ' .. mode or _VERSION, count, failed))
 os.exit(failed == 0 and count > 0 and 0 or 1)

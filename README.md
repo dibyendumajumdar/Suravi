@@ -1,13 +1,13 @@
-# Suravi is a distribution of Lua 5.3 and Ravi
+# Suravi is a distribution of Lua 5.5 and Ravi
 
-Suravi is a work-in-progress distribution of [Lua 5.3](https://www.lua.org) and [Ravi](https://github.com/dibyendumajumdar/ravi).
-Suravi is also compatible with Lua 5.5.
+Suravi is a work-in-progress distribution of [Lua 5.5](https://www.lua.org) and [Ravi](https://github.com/dibyendumajumdar/ravi).
+The libraries also work with Lua 5.3.
 
 ## Goals
 
 * This is *not* a comprehensive distribution / package manager for Lua such as [LuaRocks](https://luarocks.org/), [LuaDist](http://luadist.org/), or [LuaPlus](https://github.com/jjensen/luaplus51-all).
 * The goal of this distribution is to create a *small* distro with carefully selected libraries, and ensure that the distro has been tested as a whole.
-* There will be separate binary downloads for Lua and Ravi 5.3.
+* There will be separate binary downloads for Lua and Ravi.
 * Target platforms are Windows 10, Linux, and Mac OSX; 64-bit versions only.
 * The build system is CMake; and the aim is to keep each module as independent of other modules as possible; however some modules such as those from Torch have interdependencies.
 * Create unified documentation and user guides; the whole distro should feel like a single product.
@@ -44,52 +44,63 @@ See the Releases page for available downloads.
 # Installation
 
 ## Lua Version and Build Info
-The version of Lua supported by this distro is 5.3.6. The following changes were made to stock Lua:
+The version of Lua in this distro is 5.5.1. The only change to stock Lua is:
 
-- The LuaJIT `bit` library is included
-- The `LUA_COMPAT_FLOATSTRING` flag is enabled
-- The Lua 5.1 and 5.2 compatibility flags are enabled
 - The 'defer' statement has been added.
-- The Lua parser has been enhanced to ignore Ravi type annotations.
+
+Ravi is based on Lua 5.3, so its libraries are installed under `share/lua/5.3`; those for Lua are under `share/lua/5.5`.
+
+Earlier versions of Suravi had Lua 5.3.6, with some extras that the Lua 5.5 version does not have: the LuaJIT `bit` library,
+the `LUA_COMPAT_FLOATSTRING` flag, the Lua 5.1 and 5.2 compatibility flags, and a parser that ignores Ravi type annotations.
+That version is in the `lua53` branch of the [Lua repository](https://github.com/dibyendumajumdar/lua).
 
 ## On Linux or Mac OSX
 
 In the `build` folder there are some scripts to help build and install Suravi.
 
-Assuming we are installing under `$HOME/Software/ravi` then we can invoke:
+To install Lua and the libraries under `$HOME/Software/lua55`:
 
 ```
 cd Suravi
-sh build/linux_build.sh $HOME/Software/ravi 
+sh build/linux_build.sh $HOME/Software/lua55
 ```
+
+To install Ravi instead, add `ravi`:
+
+```
+sh build/linux_build.sh $HOME/Software/ravi ravi
+```
+
+Lua and Ravi need separate folders.
 
 Once build is complete, we can setup the environment as follows. 
 
 ```
-source $HOME/Software/ravi/bin/ravi-env.sh
+source $HOME/Software/lua55/bin/lua-env.sh
 ```
 
-Replace `ravi` with `lua53` if you are using Lua.
+For Ravi, it is `$HOME/Software/ravi/bin/ravi-env.sh`.
 
 Note that the installation paths are copied to following files in the distro:
 
-* `bin/ravi-env.sh` or `bin/lua-env.sh`
-* `share/lua/5.3/torch/paths.lua`
+* `bin/lua-env.sh` or `bin/ravi-env.sh`
+* `share/lua/5.5/torch/paths.lua` (`5.3` for Ravi)
 
 ## On Windows
 
 * _Note: The latest build includes VC++ 2019 runtime distributable_
-* Install under `c:\Software\ravi` or `c:\Software\lua53`
+* Build with `build\buildmsvc_lua55.bat` for Lua, or `build\buildmsvc_ravi_nojit_release.bat` for Ravi
+* Install under `c:\Software\lua55` or `c:\Software\ravi`
 * Set environment variables as follows:
 ```
-c:\Software\ravi\bin\ravi-env.bat
+c:\Software\lua55\bin\lua-env.bat
 ```
-Replace `ravi` with `lua53` if you are using Lua.
+For Ravi, it is `c:\Software\ravi\bin\ravi-env.bat`.
 
 Note that if you install at some other location then you need to change the paths in the following files in the distro:
 
-* `bin\ravi-env.bat` or `bin\lua-env.bat`
-* `share\lua\5.3\torch\paths.lua`
+* `bin\lua-env.bat` or `bin\ravi-env.bat`
+* `share\lua\5.5\torch\paths.lua` (`5.3` for Ravi)
 
 ## Torch examples
 
@@ -97,17 +108,18 @@ The submodules `ravi-torch7-tutorials` and `ravi-torch7-demos` have example prog
 The script `run_torch_examples.lua` runs the ones that work with Suravi and checks their results, using small synthetic datasets:
 
 ```
+lua run_torch_examples.lua [part of a name]
 ravi run_torch_examples.lua [off|auto|full] [part of a name]
 ```
 
-The first argument is the JIT mode. See the README files of the two submodules for how to run a single example.
+With Ravi, the first argument is the JIT mode. See the README files of the two submodules for how to run a single example.
 
 ### Using the real datasets
 
 The examples that use MNIST, CIFAR-10 or the house numbers (SVHN) can also be run on small parts of the real datasets, which are not included:
 
 ```
-ravi run_torch_examples.lua [off|auto|full] --data=<folder> [part of a name]
+lua run_torch_examples.lua --data=<folder> [part of a name]
 ```
 
 The folder can have any of these; examples whose dataset is missing are skipped:
@@ -115,8 +127,10 @@ The folder can have any of these; examples whose dataset is missing are skipped:
 * `mnist.t7.tgz` and `cifar10.t7.tgz`. The original links no longer work, but the Web Archive has copies of
   `http://torch7.s3-website-us-east-1.amazonaws.com/data/mnist.t7.tgz` and `.../data/cifar10.t7.tgz`.
 * `housenumbers/train_32x32.t7` and `housenumbers/test_32x32.t7`. To make them, download `train_32x32.mat` and `test_32x32.mat`
-  from http://ufldl.stanford.edu/housenumbers/ into the folder, and run `ravi convert_housenumbers.lua <folder>`.
-  The tutorial `A_datasets/svhn.lua` also needs `extra_32x32.mat` (1.3 GB), which is converted with `ravi convert_housenumbers.lua <folder> extra`.
+  from http://ufldl.stanford.edu/housenumbers/ into the folder, and run `lua convert_housenumbers.lua <folder>`.
+  The tutorial `A_datasets/svhn.lua` also needs `extra_32x32.mat` (1.3 GB), which is converted with `lua convert_housenumbers.lua <folder> extra`.
+
+Both scripts also work with Ravi.
 
 The script works in the subfolder `suravi-examples`, which can be deleted afterwards.
 

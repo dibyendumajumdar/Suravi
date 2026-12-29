@@ -1,10 +1,28 @@
-# set -x
-. ~/Software/ravi/bin/ravi-env.sh
+#!/bin/sh
+
+# Usage: sh run_tests.sh [lua|ravi]
+# Runs the library tests with Lua 5.5 (the default) or with Ravi
+
+case "${1:-lua}" in
+	lua)
+		. ~/Software/lua55/bin/lua-env.sh
+		lua=lua
+		;;
+	ravi)
+		. ~/Software/ravi/bin/ravi-env.sh
+		lua=ravi
+		;;
+	*)
+		echo "Usage: $0 [lua|ravi]"
+		exit 1
+		;;
+esac
 
 cd ravi-cjson/tests 
-ravi test.lua 
+$lua test.lua 
 cd -
 
+if [ $lua = ravi ]; then
 cd ravi/tests/language
 ravi ravi_tests1.ravi
 cd -
@@ -12,46 +30,47 @@ cd -
 cd ravi/tests/lua53
 ravi -e"_port=1" all.lua
 cd -
+fi
 
 cd ravi-torch7/test
-ravi -ltorch -e "t=torch.test(); if t.errors[1] then os.exit(1) end"
+$lua -ltorch -e "t=torch.test(); if t.errors[1] then os.exit(1) end"
 cd -
 
 cd ravi-torch7/test
-ravi -ltorch test_qr.lua
+$lua -ltorch test_qr.lua
 cd -
 
 cd ravi-torch7/test
-ravi -ltorch test_aliasMultinomial.lua
+$lua -ltorch test_aliasMultinomial.lua
 cd -
 
 cd ravi-torch7/test
-ravi -ltorch test_half.lua
+$lua -ltorch test_half.lua
 cd -
 
 cd ravi-torch7-nn
-ravi -ltorch -lnn -e "nn.test()"
+$lua -ltorch -lnn -e "nn.test()"
 cd -
 
 cd ravi-torch7-autograd/test
-ravi test.lua
+$lua test.lua
 cd -
 
 cd ravi-torch7-image
-ravi -limage -e "image.test()"
+$lua -limage -e "image.test()"
 cd -
 
 cd ravi-lpeglabel
-ravi test.lua
-ravi testlabel.lua
+$lua test.lua
+$lua testlabel.lua
 cd -
 
 cd ravi-penlight
 for f in tests/*.lua examples/*.lua; do
-  ravi $f || echo "FAILED $f"
+  $lua $f || echo "FAILED $f"
 done
 cd -
 
 cd ravi-libuv-luv
-ravi tests/run.lua
+$lua tests/run.lua
 cd -

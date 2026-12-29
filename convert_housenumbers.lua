@@ -1,9 +1,9 @@
 -- Converts the house numbers dataset (SVHN) from MATLAB files to the .t7 files
--- that the Torch examples load. No MATLAB libraries are needed.
+-- that the Torch examples load. No MATLAB libraries are needed. This runs with Lua 5.3 or later, and with Ravi.
 --
 -- Download train_32x32.mat and test_32x32.mat (and extra_32x32.mat, if wanted)
 -- from http://ufldl.stanford.edu/housenumbers/ into a folder, and run:
---    ravi convert_housenumbers.lua <folder> [train] [test] [extra]
+--    lua convert_housenumbers.lua <folder> [train] [test] [extra]
 --
 -- The results are written to <folder>/housenumbers. Files that already exist
 -- are kept. Without names, train and test are converted.
@@ -11,27 +11,35 @@
 require 'torch'
 require 'paths'
 
+-- an array of n integers
+local function array(n, value)
+   if table.intarray then return table.intarray(n, value) end
+   local t = {}
+   for i = 1, n do t[i] = value end
+   return t
+end
+
 -- Tables to decode a Huffman code. 'fast' is indexed by the next 10 bits and has
 -- symbol * 16 + length, or 0 if the code is longer than that.
-local function huffman(lengths, first: integer, n: integer)
-   local count: integer[], offset: integer[] = table.intarray(16, 0), table.intarray(16, 0)
-   local symbols: integer[], fast: integer[] = table.intarray(n + 1, 0), table.intarray(1024, 0)
+local function huffman(lengths, first, n)
+   local count, offset = array(16, 0), array(16, 0)
+   local symbols, fast = array(n + 1, 0), array(1024, 0)
    for i = 0, n - 1 do
-      local len: integer = lengths[first + i]
+      local len = lengths[first + i]
       if len > 0 then count[len] = count[len] + 1 end
    end
    for len = 2, 15 do offset[len] = offset[len - 1] + count[len - 1] end
    for i = 0, n - 1 do
-      local len: integer = lengths[first + i]
+      local len = lengths[first + i]
       if len > 0 then
          offset[len] = offset[len] + 1
          symbols[offset[len]] = i
       end
    end
-   local code: integer, index: integer = 0, 1
+   local code, index = 0, 1
    for len = 1, 10 do
       for i = 1, count[len] do
-         local reversed: integer = 0
+         local reversed = 0
          for bit = 0, len - 1 do
             if code & (1 << bit) ~= 0 then reversed = reversed | (1 << (len - 1 - bit)) end
          end
@@ -47,26 +55,26 @@ end
 -- Unpacks a zlib stream (RFC 1950 and 1951). read() returns the next piece of
 -- the input or nil, write() gets the output in pieces.
 local function inflate(read, write)
-   local input: integer[], inpos: integer, inlen: integer = table.intarray(65536, 0), 1, 0
-   local window: integer[], wpos: integer, flushed: integer = table.intarray(65536, 0), 0, 0
-   local buffer: integer, nbits: integer, padding: integer = 0, 0, 0
-   local s1: integer, s2: integer = 1, 0 -- checksum
+   local input, inpos, inlen = array(65536, 0), 1, 0
+   local window, wpos, flushed = array(65536, 0), 0, 0
+   local buffer, nbits, padding = 0, 0, 0
+   local s1, s2 = 1, 0 -- checksum
 
    local function fill()
       local s = read()
       if not s then return 0 end
-      local n: integer = #s
+      local n = #s
       for i = 1, n, 4096 do
          local piece = {s:byte(i, math.min(i + 4095, n))}
-         for j = 1, #piece do input[i + j - 1] = @integer(piece[j]) end
+         for j = 1, #piece do input[i + j - 1] = piece[j] end
       end
       return n
    end
 
-   local function flush(from: integer, to: integer)
-      local a: integer, b: integer = s1, s2
+   local function flush(from, to)
+      local a, b = s1, s2
       for i = from, to, 4096 do
-         local last: integer = i + 4095
+         local last = i + 4095
          if last > to then last = to end
          for j = i, last do
             a = a + window[j]
@@ -84,7 +92,7 @@ local function inflate(read, write)
    local function need()
       while nbits <= 48 do
          if inpos > inlen then
-            inlen = @integer(fill())
+            inlen = fill()
             inpos = 1
             if inlen == 0 then
                padding = padding + 1
@@ -99,29 +107,29 @@ local function inflate(read, write)
       end
    end
 
-   local function bits(n: integer)
+   local function bits(n)
       if nbits < n then need() end
-      local value: integer = buffer & ((1 << n) - 1)
+      local value = buffer & ((1 << n) - 1)
       buffer = buffer >> n
       nbits = nbits - n
       return value
    end
 
-   local function symbol(count: integer[], symbols: integer[], fast: integer[])
+   local function symbol(count, symbols, fast)
       if nbits < 15 then need() end
-      local entry: integer = fast[(buffer & 1023) + 1]
+      local entry = fast[(buffer & 1023) + 1]
       if entry ~= 0 then
-         local len: integer = entry & 15
+         local len = entry & 15
          buffer = buffer >> len
          nbits = nbits - len
          return entry >> 4
       end
-      local code: integer, first: integer, index: integer = 0, 0, 0
+      local code, first, index = 0, 0, 0
       for len = 1, 15 do
          code = code | (buffer & 1)
          buffer = buffer >> 1
          nbits = nbits - 1
-         local c: integer = count[len]
+         local c = count[len]
          if code - c < first then return symbols[index + code - first + 1] end
          index = index + c
          first = (first + c) << 1
@@ -130,7 +138,7 @@ local function inflate(read, write)
       error('bad compressed data')
    end
 
-   local function put(byte: integer)
+   local function put(byte)
       wpos = wpos + 1
       window[wpos] = byte
       if wpos == 65536 then
@@ -139,10 +147,10 @@ local function inflate(read, write)
       end
    end
 
-   local base = table.intarray(29, 0)
-   local extra = table.intarray(29, 0)
-   local dbase = table.intarray(30, 0)
-   local dextra = table.intarray(30, 0)
+   local base = array(29, 0)
+   local extra = array(29, 0)
+   local dbase = array(30, 0)
+   local dextra = array(30, 0)
    for i = 1, 28 do extra[i] = i <= 8 and 0 or (i - 5) // 4 end
    base[1] = 3
    for i = 2, 28 do base[i] = base[i - 1] + (1 << extra[i - 1]) end
@@ -151,26 +159,26 @@ local function inflate(read, write)
    dbase[1] = 1
    for i = 2, 30 do dbase[i] = dbase[i - 1] + (1 << dextra[i - 1]) end
 
-   local function block(lcount: integer[], lsymbols: integer[], lfast: integer[],
-                        dcount: integer[], dsymbols: integer[], dfast: integer[])
+   local function block(lcount, lsymbols, lfast,
+                        dcount, dsymbols, dfast)
       while true do
-         local sym: integer = @integer(symbol(lcount, lsymbols, lfast))
+         local sym = symbol(lcount, lsymbols, lfast)
          if sym < 256 then
             put(sym)
          elseif sym == 256 then
             return
          else
             if sym > 285 then error('bad compressed data') end
-            local len: integer = @integer(base[sym - 256] + bits(extra[sym - 256]))
-            local d: integer = @integer(symbol(dcount, dsymbols, dfast))
+            local len = base[sym - 256] + bits(extra[sym - 256])
+            local d = symbol(dcount, dsymbols, dfast)
             if d > 29 then error('bad compressed data') end
-            local distance: integer = @integer(dbase[d + 1] + bits(dextra[d + 1]))
+            local distance = dbase[d + 1] + bits(dextra[d + 1])
             for i = 1, len do put(window[(wpos - distance) % 65536 + 1]) end
          end
       end
    end
 
-   local fixed = table.intarray(320, 5)
+   local fixed = array(320, 5)
    for i = 0, 287 do fixed[i + 1] = i < 144 and 8 or i < 256 and 9 or i < 280 and 7 or 8 end
    local order = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15}
 
@@ -188,10 +196,10 @@ local function inflate(read, write)
          block(a, b, c, huffman(fixed, 289, 30))
       elseif kind == 2 then
          local nlen, ndist, ncode = bits(5) + 257, bits(5) + 1, bits(4) + 4
-         local lengths = table.intarray(320, 0)
+         local lengths = array(320, 0)
          for i = 1, ncode do lengths[order[i] + 1] = bits(3) end
          local count, symbols, fast = huffman(lengths, 1, 19)
-         lengths = table.intarray(320, 0)
+         lengths = array(320, 0)
          local i = 1
          while i <= nlen + ndist do
             local sym = symbol(count, symbols, fast)
@@ -286,10 +294,10 @@ end
 
 local folder = arg[1]
 if not folder then
-   io.stderr:write('usage: ravi convert_housenumbers.lua <folder> [train] [test] [extra]\n')
+   io.stderr:write('usage: lua convert_housenumbers.lua <folder> [train] [test] [extra]\n')
    os.exit(1)
 end
-if ravi.jit() then ravi.auto(true, 1) end
+if ravi and ravi.jit() then ravi.auto(true, 1) end
 local names = {table.unpack(arg, 2)}
 if #names == 0 then names = {'train', 'test'} end
 if not paths.dirp(folder .. '/housenumbers') then paths.mkdir(folder .. '/housenumbers') end

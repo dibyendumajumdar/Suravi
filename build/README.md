@@ -1,6 +1,16 @@
 # Build instructions
 
 * Very simple build scripts are in https://github.com/dibyendumajumdar/Suravi/tree/master/build.
+* Suravi can be built with Lua 5.5 or with Ravi, which need separate installation folders.
+
+System | Lua 5.5 | Ravi
+--- | --- | ---
+Linux | `sh build/linux_build.sh <path>` | `sh build/linux_build.sh <path> ravi`
+CentOS | `sh build/centos_build.sh <path>` | `sh build/centos_build.sh <path> ravi`
+Mac OSX | `sh build/osx_build.sh <path>` | `sh build/osx_build.sh <path> ravi`
+Windows | `build\buildmsvc_lua55.bat` | `build\buildmsvc_ravi_nojit_release.bat`
+
+The Dockerfiles build Ravi.
 
 ### External dependencies
 

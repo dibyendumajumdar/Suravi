@@ -9,7 +9,7 @@ RUN set -x \
     && cd ${HOME}/sources \
     && git clone --recurse-submodules https://github.com/dibyendumajumdar/Suravi.git \
     && cd ${HOME}/sources/Suravi \
-    && sh build/linux_build.sh /Software/ravi \
+    && sh build/linux_build.sh /Software/ravi ravi \
     && rm -rf ${HOME}/sources \
     && apk del .build-deps
 

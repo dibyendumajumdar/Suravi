@@ -16,7 +16,7 @@ RUN set -x && \
     yum -y install centos-release-scl && \
     yum -y install devtoolset-8-gcc devtoolset-8-gcc-c++ make && \
     cd ${HOME}/sources/Suravi && \
-    scl enable devtoolset-8 -- bash build/centos_build.sh /Software/ravi && \
+    scl enable devtoolset-8 -- bash build/centos_build.sh /Software/ravi ravi && \
     rm -rf ${HOME}/sources/ && \
     yum -y remove devtoolset-8-gcc devtoolset-8-gcc-c++ make && \
     yum -y remove cmake3 git && \

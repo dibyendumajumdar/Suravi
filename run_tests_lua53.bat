@@ -36,51 +36,10 @@ lua test.lua
 lua testlabel.lua
 cd ..
 
-cd ravi-penlight\tests
-lua test-animal.lua
-lua test-args.lua
-lua test-array.lua
-lua test-class.lua
-lua test-compare-no-order.lua
-lua test-compat.lua
-lua test-comprehension.lua
-lua test-config.lua
-lua test-data.lua
-lua test-date.lua
-lua test-dir.lua
-lua test-executeex.lua
-lua test-fenv.lua
-lua test-func.lua
-lua test-import_into.lua
-lua test-job-query.lua
-lua test-klass.lua
-lua test-lapp.lua
-lua test-lexer.lua
-lua test-list.lua
-lua test-map.lua
-lua test-move.lua
-lua test-path.lua
-lua test-pretty-number.lua
-lua test-pretty.lua
-lua test-pylib.lua
-lua test-relpath.lua
-lua test-seq.lua
-lua test-set.lua
-lua test-sip.lua
-lua test-strict.lua
-lua test-stringio.lua
-lua test-stringx.lua
-lua test-super.lua
-lua test-tablex.lua
-lua test-template.lua
-lua test-text.lua
-lua test-types.lua
-lua test-tzone.lua
-lua test-url.lua
-lua test-utils.lua
-lua test-vector.lua
-lua test-xml.lua
-cd ../..
+cd ravi-penlight
+REM test-app.lua and test-dir.lua need permission to create symbolic links
+for %%f in (tests\*.lua examples\*.lua) do lua %%f || echo FAILED %%f
+cd ..
 
 cd ravi-libuv-luv
 lua tests\run.lua

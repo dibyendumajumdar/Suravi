@@ -81,3 +81,11 @@
 	path = ravi-simplex
 	url = https://github.com/dibyendumajumdar/ravi-simplex.git
 	branch = Suravi
+[submodule "ravi-torch7-tutorials"]
+	path = ravi-torch7-tutorials
+	url = https://github.com/dibyendumajumdar/ravi-torch7-tutorials.git
+	branch = ravi-distro
+[submodule "ravi-torch7-demos"]
+	path = ravi-torch7-demos
+	url = https://github.com/dibyendumajumdar/ravi-torch7-demos.git
+	branch = ravi-distro

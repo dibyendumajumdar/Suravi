@@ -12,6 +12,12 @@ compiled, to bring the forked libraries up to date, and to make the libraries wo
 * Ravi is updated to the latest `master` (`4d3483aa`), including the fix for
   [ravi issue 330](https://github.com/dibyendumajumdar/ravi/issues/330).
 
+### New submodules
+
+* `ravi-torch7-tutorials` and `ravi-torch7-demos` have example programs for the Torch libraries. The script
+  `run_torch_examples.lua` makes 28 test runs of them with synthetic datasets. All pass on Windows and Linux,
+  with the JIT off, in auto mode and in full mode. The other examples need packages that Suravi does not have.
+
 ### Libraries updated from upstream
 
 | Library | Old version | New version |

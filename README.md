@@ -90,6 +90,17 @@ Note that if you install at some other location then you need to change the path
 * `bin\ravi-env.bat` or `bin\lua-env.bat`
 * `share\lua\5.3\torch\paths.lua`
 
+## Torch examples
+
+The submodules `ravi-torch7-tutorials` and `ravi-torch7-demos` have example programs for the Torch libraries. They are not part of the build.
+The script `run_torch_examples.lua` runs the ones that work with Suravi and checks their results, using small synthetic datasets:
+
+```
+ravi run_torch_examples.lua [off|auto|full] [part of a name]
+```
+
+The first argument is the JIT mode. See the README files of the two submodules for how to run a single example.
+
 ## Docker support
 
 Please checkout the Dockerfiles in the repo - they should be self explanatory. 

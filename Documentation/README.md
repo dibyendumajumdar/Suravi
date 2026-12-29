@@ -62,6 +62,7 @@ useful utilities.
     * [CmdLine](t7cmdline.md) is a command line argument parsing utility.
     * [Random](t7random.md) defines a random number generator package with various distributions.
     * Finally useful [utility](t7utility.md) functions are provided for easy handling of torch tensor types and class inheritance.
+  * [Torch examples](t7index.md#torch.examples.dok): how to run them, and where to get the real [datasets](t7index.md#torch.datasets.dok).
 
 
 <a name="nn.dok"></a>

@@ -183,7 +183,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 |---|---|---|
 | 1 (done) | TH fixes and `log10` / `log2` from section 2 | small |
 | 2 (done) | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
-| 3a | THNN files with unchanged interface: review and take the fixes | medium |
+| 3a (done) | THNN files with unchanged interface: review and take the fixes | medium |
 | 3b | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
 | 3c | New THNN functions with new Lua modules, tests and docs | medium |
 | 4 | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
@@ -245,6 +245,51 @@ pragmas, and new exported symbols.
 | 29 Dec 2026 | 1 | TH fixes, `torch.log10`, `torch.log2`. Tested: Debian Lua 5.5 (torch 177 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter and JIT (torch, nn), Windows Lua 5.5 (torch, nn). `digamma` checked in C against known values. Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `b74d493` |
 | 29 Dec 2026 | 2 | New Lua functions (section 3) and the `scatter` / `scatterAdd` small index fix. Tested: Debian Lua 5.5 (torch 192 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter (torch, nn) and JIT (torch; nn passed except the flaky `LookupTable` test, see below), Windows Lua 5.5 (torch 192, nn 212). Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `2fc7921` |
 | 30 Dec 2026 | 1 + 2 | Level 3 run: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). All results equal the `1.0-Beta9` baseline; the only extra failures were single runs of the flaky tests listed below. The luv tests were not run (luv does not use torch). Suravi's `ravi-torch7` pointer moved | Suravi: `ravi-torch7` at `2fc7921` |
+| 30 Dec 2026 | 3a | THNN fixes for the 17 files listed as "changed bodies only" (details below). Tested: Debian Lua 5.5 and Ravi (nn 216 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 216). The new tests fail on the `1.0-Beta9` library, as intended. Suravi's `ravi-torch7-nn` pointer is not moved yet; that follows the next full run | ravi-torch7-nn `4c5e680` |
+
+### Phase 3a details
+
+Taken whole from v0.4.0: `SpatialConvolutionMM`, `SpatialDilatedConvolution`, `SpatialFullDilatedConvolution`,
+`VolumetricDilatedConvolution`, `SpatialFractionalMaxPooling`, `SpatialReflectionPadding`,
+`BatchNormalization`, `Threshold`, `SpatialAveragePooling`, `SpatialSubSampling`.
+What that brings:
+
+* `SpatialConvolutionMM`, `VolumetricConvolutionMM`: a kernel larger than the padded input is refused.
+  Integer division rounds towards zero, so (2 - 3) / 2 + 1 gave an output size of 1 and the layer read
+  beyond the input.
+* `SpatialReflectionPadding`: padding as large as the input is refused (it read outside the input).
+* `SpatialFractionalMaxPooling`: an output that fits exactly (output + pool - 1 = input) is accepted.
+* `BatchNormalization`: `gradInput` is resized before the parallel loop instead of inside it;
+  `save_mean` and `save_std` are sized in C; `running_mean` and `running_var` may be NULL.
+* Dilated convolutions: buffers are checked to be contiguous; `gradWeight` or `gradBias` may be NULL
+  (PyTorch needs that, Lua nn never passes NULL); `im2col` / `vol2col` are given the output size.
+* `VolumetricConvolutionMM`: the unfold code is rewritten and uses OpenMP.
+
+Differences from v0.4.0, on purpose:
+
+* `im2col` and `col2im` stay at the top of `SpatialFullDilatedConvolution.c`. In v0.4.0 they are in
+  `Col2Im.c`, a new layer that comes in phase 3c; move them then.
+* The same kernel size check is added to `SpatialDilatedConvolution` and `VolumetricDilatedConvolution`.
+  v0.4.0 does not have it there, and they had the same fault.
+* The new error messages use `%lld` with `(long long)` casts. v0.4.0 uses `%ld` with `int64_t`
+  and `int` arguments, which is wrong on 64-bit Windows.
+* `VolumetricConvolutionMM` has the v0.4.0 body but keeps our arguments (v0.4.0 adds an unused
+  `fgradInput` to `updateOutput` and `accGradParameters`).
+* `VolumetricFullDilatedConvolution` keeps our code, with only the `vol2col` change and the
+  contiguity check; `VolumetricFullConvolution` is unchanged. v0.4.0 adds `kT, kW, kH` arguments to both.
+* `Sigmoid` and `Tanh` are unchanged: v0.4.0 only drops the unused `input` argument.
+* `FeatureLPPooling`: only a cast is taken. OpenMP stays off there, because our copy notes that it
+  crashes on 64-bit Windows.
+
+So three signature changes move to phase 3b: the `fgradInput` argument of `VolumetricConvolutionMM`,
+the kernel size arguments of the two volumetric full convolutions, and the `input` argument of
+`Sigmoid` / `Tanh`.
+
+New nn tests: `ConvolutionKernelLargerThanInput`, `SpatialReflectionPadding_paddingTooLarge`,
+`SpatialFractionalMaxPooling_exactFit`, `BatchNormalization_buffers`.
+
+Test set-up note: building one library into a copy of an install does not work, because the
+torch CMake files inside the copy still hold the original prefix. Build into the install itself.
 
 ## Known flaky tests
 
@@ -252,7 +297,8 @@ pragmas, and new exported symbols.
 norm type with `math.random()`; when that is below about 0.002 the p-norm overflows to `inf` and the
 check fails. It happens in roughly 1 run in 500, on any platform and on the `1.0-Beta9` baseline too
 (reproduced on Debian with Lua 5.5, 29 Dec 2026). It is a fault of the test, not of the library.
-To be fixed in `ravi-torch7-nn` during phase 3 by keeping the random norm type away from 0.
+Fixed in `ravi-torch7-nn` `4c5e680` (phase 3a): the random norm type is now between 0.1 and 1.
+After the fix the test passed 900 times in a row on Debian.
 
 `torch.test` `logNormal` fails now and then with "mean is wrong": it compares the mean of 100 random
 numbers with a tolerance of 0.02, which fails in about 1 run in 400. Same numbers on the `1.0-Beta9` build.

@@ -12,6 +12,10 @@ The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
 * Fixed: `remainder` and `cremainder` of integer tensors gave the wrong sign for large divisors.
 * Fixed: `scatter` with an index smaller than the destination read beyond the end of the index.
 * `norm` along a dimension is faster for p = 1, 2 and 3.
+* nn: a convolution with a kernel larger than the padded input, and a `SpatialReflectionPadding` with padding
+  as large as the input, now raise an error instead of reading outside the input.
+* nn: `SpatialFractionalMaxPooling` accepts an output size that fits exactly.
+* nn: `VolumetricConvolution` uses OpenMP when unfolding.
 
 ## December 2026
 

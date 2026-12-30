@@ -970,9 +970,15 @@ ravi -e "ravi.auto(true,1) require 'nngraph' nngraph.test()"
 datasets: 5 of 30 runs with the new build and 7 of 40 with the `1.0-Beta9` install, so it is not caused
 by this work. Run directly (`ravi ../suravi/run.lua --jit=auto train-on-cifar.lua ...`) the example passed
 30 of 30 times, with the JIT in auto mode and with it off. In a failed run the runner has only about the
-first 1.6 KB of the example's output, although the example takes its usual time: the fault is in how the
-runner (or Ravi's `io.popen` / `read('a')` on Windows) reads the pipe. Not yet investigated; agreed with
+first 1.6 KB of the example's output, although the example takes its usual time: one hypothesis is that the
+runner (or Ravi's `io.popen` / `read('a')` on Windows) reads the pipe incompletely. Agreed with
 the repository owner to look at it later. Until then, rerun an example that fails this way.
+
+A follow-up with Windows Ravi in auto mode and a real CIFAR subset passed 20/20 times with
+OMP_NUM_THREADS and OPENBLAS_NUM_THREADS set to 1 and 15/15 with inherited settings.
+A temporary copy of the runner measured about 592–598 KB after newline conversion, with
+zero bytes left on a second read before closing. The usual failure report prints only
+`output:sub(-1500)`. Its length alone cannot establish truncation. The cause remains open.
 
 ## Known flaky tests
 
@@ -986,8 +992,8 @@ After the fix the test passed 900 times in a row on Debian.
 `torch.test` `logNormal` fails now and then with "mean is wrong": it compares the mean of 100 random
 numbers with a tolerance of 0.02, which fails in about 1 run in 400. Same numbers on the `1.0-Beta9` build.
 
-autograd `Optimized_LessThan` fails now and then with "Incorrect gradient". The function under test has a
-jump (at sum = 3), and the gradient check uses random input. Run alone (`ravi test.lua LessThan`) it failed
+autograd `Optimized_LessThan` fails now and then with "Incorrect gradient". The comparison returns a
+table during differentiation (see below). Run alone (`ravi test.lua LessThan`) it failed
 in 30 of 180 runs on the new build and in 35 of 180 on the `1.0-Beta9` build; the check itself gives
 identical numbers on both for the same seeds. In the full autograd test it showed up in 6 of 75 runs on the
 new build and in none of 75 on `1.0-Beta9`. That difference is not explained; the likely cause is that the
@@ -995,4 +1001,95 @@ random numbers the test gets depend on what ran before it.
 
 `nn.test` `VolumetricFractionalMaxPooling_Ratio` fails now and then with "error on state" (seen on
 Windows with Ravi, 30 Dec 2026). Repeated 60 times on Windows it failed once on the `1.0-Beta9` Ravi
-build and not at all on the new builds, so it is not caused by the port. Cause not looked into.
+build and not at all on the new builds, so it is not caused by the port. See the nearly tied maxima reproducer below.
+
+### Reproducing the three intermittent Torch failures
+
+Run each block separately with the Suravi environment set up. The results below
+agree on Windows and Debian (WSL) with Lua 5.5 and Ravi, including Ravi with
+`ravi.auto(true,1,1)`. These are small reproductions using installed builds.
+They do not establish which revision first exhibited each problem.
+
+#### Autograd returns the wrong value and gradient for LessThan
+
+The failure does not require crossing the jump at 3. With
+`s = 9`, both sides of a finite difference stay well above 3. Plain evaluation
+returns 9. On the **first call** to each fresh derivative function, direct and
+optimized autograd both return 27 and every gradient entry is 3 instead of 1.
+
+```lua
+require 'nn'
+torch.setnumthreads(1)
+local ad = require 'autograd'
+ad.protected(true)
+local function f(p)
+   local s = torch.sum(p.a)
+   local b = ad.util.lt(s, 3)
+   print('condition', type(b), tostring(b))
+   if b then return s * 3 else return s end
+end
+for _, opt in ipairs{false, true} do
+   local p = {a = torch.eye(3) * 3}
+   print('plain', f(p))
+   local g, y = ad(f, {optimize = opt})(p)
+   print('optimized', opt, 'value', y, 'gradient', g.a[1][1])
+end
+```
+
+In `ravi-torch7-autograd/src/gradfuns.lua`, the overload for the util module
+registers `lt` with `zeroGradient(2)`. The comparison in `src/util.lua` returns
+a boolean outside tracing. During differentiation its result is a table.
+On Windows Ravi the direct node has `value = false` and the optimized node has
+`raw = false`. Lua takes the true branch for both tables. No reuse
+of a compiled branch is needed. On Windows Ravi, running the existing
+gradient checker with `randomizeInput = false` on this input reports an
+absolute gradient error of 2 in both modes.
+
+The original test passes two matrices with sums 9 and 0.9, but
+`src/gradcheck.lua` overwrites them. In particular, `gradcheckvar` draws
+nine entries uniformly from [-1,1]. Most sums are below 3, where the wrong
+choice of always taking the first branch is invisible. This explains why
+the symptom depends on the draws. The earlier difference between full-suite
+failure counts has not been traced to specific seeds.
+
+#### VolumetricFractionalMaxPooling_Ratio and nearly tied maxima
+
+```lua
+require 'nn'
+torch.setnumthreads(1)
+torch.manualSeed(1)
+local m = nn.VolumetricFractionalMaxPooling(3,3,3,.6,.6,.6):fixPoolingRegions()
+local x = torch.Tensor(1,8,8,8):zero()
+m:forward(x)
+for _, h in ipairs{1e-6, 1e-7} do
+   torch.manualSeed(9299)
+   print('step', h, 'error', nn.Jacobian.testJacobian(m,x,nil,nil,h))
+end
+local y = m:forward(x):clone()
+local winners = m:backward(x,y:clone():fill(1)):sign()
+print('smallest drop', (y-m:forward(x:add(-1e-6,winners))):min())
+```
+
+The first forward fixes the regions. Resetting seed 9299 before each
+`nn.Jacobian.testJacobian` gives identical inputs. Lowering all winners by
+1e-6 makes one output drop by only 8.83559e-7. A competitor has taken over.
+For that winner the central difference is (1e-6 + 8.83559e-7) / 2e-6,
+about 0.94178, while backpropagation gives 1. The measured maximum error
+is 0.05822027 (tolerance 1e-5). At step 1e-7 the error falls to 5.84e-10.
+This reproduces the symptom without changing the pooling implementation.
+The seed of the original Windows run is unknown.
+
+#### logNormal sample mean
+
+```lua
+require 'torch'
+torch.manualSeed(211)
+local mean, std = torch.uniform(), 0.1 * torch.uniform()
+local t = torch.FloatTensor(10,10):logNormal(mean, std):log()
+print('mean error', math.abs(t:mean() - mean), 'standard error', std / 10)
+```
+
+The measured error is 0.022132, above the fixed tolerance of 0.02.
+With 100 samples and standard deviation 0.09135, this is only 2.42
+standard errors from the requested mean. Such a draw is consistent with
+a correct generator. The mean check alone cannot distinguish it from a bug.

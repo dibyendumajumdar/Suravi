@@ -191,6 +191,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 5 (done) | New Lua modules from section 6, in order of usefulness; what was left out and why is in the phase 5 details | open ended |
 | 6 (done) | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand (see the phase 6 details) | open ended |
 | 7 (done) | Add the `rnn` package and `torchx`: port both to Ravi and Lua 5.5, add to Suravi (see the phase 7 details) | medium |
+| 8 (in progress) | CUDA backend: `cutorch` and `cunn` with THC and THCUNN from PyTorch v0.4.0 (see the phase 8 details) | large |
 
 Rules for the port:
 
@@ -661,6 +662,59 @@ lua -e "require 'torchx' torchx.test()"
 lua -e "require 'rnn' rnn.test()"
 ravi -e "ravi.auto(true,1) require 'rnn' rnn.test()"
 ```
+
+### Phase 8 details: cutorch and cunn (in progress)
+
+The CUDA backend, `cutorch` (tensors on the GPU) and `cunn` (the `nn` layers on the GPU), was left out of
+Suravi so far. The two repositories are `ravi-torch7-cutorch` and `ravi-torch7-cunn`; their `master` is
+upstream Torch7 of September 2017, the port is on branch `ravi-distro`.
+
+**Approach.** The GPU libraries share headers and function signatures with the CPU ones, so they are taken
+from the same source as phase 1 to 5: `aten/src/THC` and `aten/src/THCUNN` of PyTorch v0.4.0. The 2017
+libraries would not match our `TH` and `THNN`. A comparison of `THNN.h` (ours) with the v0.4.0 `THCUNN.h`
+shows the same number of arguments for every function they share, and no tensor argument that is
+optional on the CPU and not on the GPU. Only the CPU has: `HardShrink`, `Linear`, the two convolution
+maps, `TemporalSubSampling`, `VolumetricConvolutionMM`, legacy `SparseLinear` functions. Only the GPU
+has: `LookupTableBag`, `SpatialCrossMapLRN`, PyTorch's `SpatialDepthwiseConvolution`.
+
+**Done so far (30 Dec 2026), nothing compiled yet**
+
+* `cutorch` (`f3b11f5`):
+  * `lib/THC` replaced by the v0.4.0 files.
+  * Heap tracking (`THCHeapUpdate` and its calls in `generic/THCStorage.c` and `.cu`) put back; PyTorch
+    removed it, and without it Lua's garbage collector does not know how much GPU memory dead tensors hold.
+  * `expand`, `newExpand` and `expandNd` are not in the v0.4.0 THC and were not restored: the Lua binding
+    does not call them (expanding is done in Lua).
+  * v0.4.0 THC still honours `TH_INDEX_BASE`, which it takes from our TH (1), so indexes stay 1-based.
+  * New `CMakeLists.txt` and `lib/THC/CMakeLists.txt`: CMake 3.18 with the CUDA language and
+    `FindCUDAToolkit`; C++14; the per-type source files are generated in the build folder; MAGMA optional.
+  * `TensorMath.lua`: `log10`, `log2`, `expm1`, `erf`, `erfinv`, `lgamma`, `digamma` added.
+  * The C binding needs no Lua 5.1 changes (luaT covers them); all Lua files load in Lua 5.5 and Ravi.
+    `FFI.lua` does nothing without LuaJIT.
+* `cunn` (`f9b412b`):
+  * `lib/THCUNN` replaced by the v0.4.0 files; the Torch7 `SpatialDepthWiseConvolution.cu` (and its
+    declarations at the end of `generic/THCUNN.h`) kept for `nn.SpatialDepthWiseConvolution`.
+  * `THCUNN.lua` used the LuaJIT ffi. Now `lib/THCUNN/THCUNNwrap.lua` reads `generic/THCUNN.h` at build
+    time and writes a C module (`libcunn`) with one function per THCUNN function and tensor type
+    (`CudaTensor`, `CudaDoubleTensor`, `CudaHalfTensor`); they go into the `THNN` field of the tensor
+    metatables, where nn modules look them up. A tensor argument accepts `nil` only where the header
+    says `[OPTIONAL]` (the ffi binding accepted `nil` anywhere).
+  * New `CMakeLists.txt` files as for cutorch.
+
+**Next steps**
+
+1. Install the CUDA toolkit in Debian (WSL): add `contrib non-free non-free-firmware` to the components in
+   `/etc/apt/sources.list.d/0000debian.sources`, `apt update`, `apt install nvidia-cuda-toolkit`.
+   Compiling needs no NVIDIA card.
+2. Build `ravi-torch7-cutorch` and then `ravi-torch7-cunn` against a Suravi install
+   (`cmake -DCMAKE_INSTALL_PREFIX=<install> ..`) and fix what a current toolkit rejects. The v0.4.0 code was
+   written for CUDA 8 and 9; expect changes around thrust, cusparse and removed APIs.
+3. Wrap the remaining new THC functions (`take`, `put`, `polygamma`, `bernoulli` with a tensor, `geqrf`,
+   `trtrs`), port `cunn/test.lua` and `cutorch/test/test.lua` where they use LuaJIT, add both to Suravi as
+   optional submodules that the default build scripts do not build.
+4. Run the tests on an NVIDIA GPU (a rented Azure NC-series VM with a T4 is enough): `cutorch.test()` and
+   `nn.testcuda()`, which compare GPU results with the CPU results. Until this has passed the port counts
+   as untested.
 
 ## Known issues of the test tools
 

@@ -94,6 +94,7 @@ tests in `test/test.lua` and documentation:
 | `torch.zerosLike`, `torch.onesLike` | same names | all tensor types |
 | `torch.arange(x, y [, step])` | `arange` | like `range` but `y` is not included |
 | `torch.take(x, index)` | `take` | positions are 1 to `nElement`; a small C wrapper checks the index and converts it without changing it |
+| `x:put(index, src [, accumulate])` | `put` | the reverse of `take`, with the same 1-based positions and the same check; added with the CUDA port (phase 8), on the CPU and the GPU |
 | `x:scatterAdd(dim, index, src)` | `scatterAdd` | |
 | `torch.normal` with tensors | `normal_means`, `normal_stddevs`, `normal_means_stddevs` | with a tensor of means and a number for the deviation the result must be given, since `torch.normal(x, mean)` already means "fill x" |
 | `torch.standardGamma(alpha)` | `standard_gamma` | |
@@ -256,7 +257,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 5 | New Lua modules from `torch.nn` and `torch.optim` (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 239 tests; image 41; autograd baseline; 28 examples; optim `test_lr_scheduler.lua` 9 tests), Windows Lua 5.5 and Ravi (nn 239; optim tests). Suravi's `ravi-torch7-nn` and `ravi-torch7-optim` pointers moved; `run_tests` scripts now run the optim scheduler test | `ravi-torch7-nn` `a83d96e`, `ravi-torch7-optim` `93f5f03`; Suravi: pointers at these |
 | 30 Dec 2026 | 7 | `rnn` and `torchx` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (torchx 10 tests, rnn 89 tests three times each, nine rnn examples); Windows Lua 5.5, Ravi and Ravi JIT (torchx 10, rnn 89); then a level 3 run, see the phase 7 details | `ravi-torchx` `8e37433`, `ravi-torch7-rnn` `9dc3e88` (both branch `ravi-distro`), Suravi |
 | 30 Dec 2026 | 6 | Fixes taken by hand from PyTorch v0.4.1 and v1.0.0 in TH, THNN, nn and optim, and `torch.erfc` (details below). Tested: Debian and Windows with Lua 5.5, Ravi and Ravi JIT (torch 201 tests, nn 246, rnn 89, optim), then a level 3 run on all four at baseline. Suravi pointers moved | `ravi-torch7` `ec81a9a`, `ravi-torch7-nn` `bc70415`, `ravi-torch7-optim` `1d37446`; Suravi: pointers at these |
-| 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322` and `031afae` (take), cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
+| 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322`, `031afae` (take) and `0768061` (put, with ravi-torch7 `a272bf7`), cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
 
 ### Phase 3a details
 
@@ -712,7 +713,8 @@ libraries would not match our `TH` and `THNN`.
   * new: `log10`, `log2`, `expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `polygamma`, and `random`
     (`random()`, `random(b)` for 1..b, `random(a, b)` for a..b, as on the CPU), and `take`, which checks
     the index range first so that a bad index is a Lua error and not a failed assert on the device;
-  * not wrapped: `put` (not exposed on the CPU either), `geqrf` and `trtrs` (need MAGMA).
+  * `put`, exposed at the same time on the CPU (`ravi-torch7`), with the same index check;
+  * not wrapped: `geqrf` and `trtrs` (need MAGMA).
 * `test/test.lua`: `unpack` and `math.pow` for Lua 5.3 and later.
 * The C binding needs no Lua 5.1 changes (luaT covers them). `FFI.lua` does nothing without LuaJIT, so
   `cutorch.createCudaUVATensor`, `toFloatUVATensor` and `toCudaUVATensor`, which need `torch.data`, do not work.
@@ -745,7 +747,7 @@ libraries would not match our `TH` and `THNN`.
   from the offset after the strides were applied, which is right only for a contiguous tensor, and its
   assert rejected the last element when indexes are 1-based; PyTorch never ran this with base 1. Fixed
   (the base is taken off the index first, also in `WrapIndexOp` for `put` with accumulate), and
-  `test.take` in the cutorch tests covers `take`. **This is our own change: check `take` first on the GPU.**
+  `test.take` and `test.put` in the cutorch tests cover them. **This is our own change: check these two first on the GPU.**
 * Half precision tensors (`CudaHalfTensor`) are compiled in and are part of both test suites.
 * MAGMA was not installed, so the linear algebra functions (`gesv`, `gels`, `symeig`, `svd`, `potrf`, `qr`
   and so on) raise "No CUDA implementation of ... Install MAGMA and rebuild cutorch".

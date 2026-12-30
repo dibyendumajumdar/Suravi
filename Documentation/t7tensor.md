@@ -1464,6 +1464,35 @@ x = torch.Tensor{{10, 20, 30}, {40, 50, 60}}
 
 An index outside 1 to `self:nElement()` is an error.
 
+<a name="torch.Tensor.put"></a>
+### [self] put(index, src [, accumulate]) ###
+
+The reverse of [take](#torch.Tensor.take): copies the elements of the `Tensor` `src` into `self` at the positions
+given by the `LongTensor` `index`. The positions count the elements of `self` as if it were one long vector,
+row by row, from 1 to `self:nElement()`. `src` must have as many elements as `index`; their shapes need not match.
+`torch.put(x, index, src [, accumulate])` does the same.
+
+```lua
+x = torch.Tensor{{10, 20, 30}, {40, 50, 60}}
+> x:put(torch.LongTensor{1, 6}, torch.Tensor{1, 2})
+  1  20  30
+ 40  50   2
+[torch.DoubleTensor of size 2x3]
+```
+
+If `accumulate` is `true` the elements of `src` are added to `self` instead, and a position that is given
+several times receives all of its values. Without `accumulate`, a position given several times receives one of them.
+
+```lua
+x = torch.Tensor{{10, 20, 30}, {40, 50, 60}}
+> x:put(torch.LongTensor{2, 2, 5}, torch.Tensor{1, 2, 3}, true)
+ 10  23  30
+ 40  53  60
+[torch.DoubleTensor of size 2x3]
+```
+
+An index outside 1 to `self:nElement()` is an error.
+
 <a name="torch.Tensor.gather"></a>
 ### [Tensor] gather(dim, index) ###
 

@@ -7,7 +7,7 @@
 The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
 
 * New functions: `torch.log10`, `log2`, `expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `trigamma`, `polygamma`,
-  `zerosLike`, `onesLike`, `arange`, `take`, `scatterAdd`, `standardGamma`, `btrifact`, `btrisolve`, and
+  `zerosLike`, `onesLike`, `arange`, `take`, `put`, `scatterAdd`, `standardGamma`, `btrifact`, `btrisolve`, and
   `torch.normal` with a tensor of means and/or standard deviations.
 * Fixed: `remainder` and `cremainder` of integer tensors gave the wrong sign for large divisors.
 * Fixed: `scatter` with an index smaller than the destination read beyond the end of the index.

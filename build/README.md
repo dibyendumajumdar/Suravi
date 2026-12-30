@@ -14,6 +14,8 @@ The Dockerfiles build Ravi.
 
 `build\package_win64.ps1` makes the Windows zip files for a release from the installed folders. The comment at the top shows how to run it.
 
+`build/gpu_test.sh` builds Suravi with the CUDA backend (`cutorch` and `cunn`, which are not part of Suravi yet) on a Linux machine with an NVIDIA GPU and runs the GPU tests. The comment at the top shows how to run it; see also phase 8 in `Documentation/torch7-modernisation.md`.
+
 ### External dependencies
 
 * BLAS and LAPACK libraries

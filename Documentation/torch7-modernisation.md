@@ -771,18 +771,33 @@ THC takes about 6 minutes and THCUNN about 3 with 8 jobs; `libTHC.so` is 220 MB 
 **How to test on a GPU**
 
 A rented VM is enough, for example Azure `Standard_NC4as_T4_v3` (one T4, quota "Standard NCASv3_T4 Family
-vCPUs" = 4 in the region). The NVIDIA driver must be installed (`nvidia-smi` shows the card).
+vCPUs" = 4 in the region), with Ubuntu 24.04 and a 64 GB disk. Choose security type "Standard" when
+creating it: with Secure Boot (Trusted Launch) a driver module that is built on the machine does not load.
+
+`build/gpu_test.sh` does the whole job; the comment at its top lists the settings.
 
 ```
-lua -e "require 'cutorch'; print(cutorch.getDeviceCount(), cutorch.getDeviceProperties(1).name)"
-lua -e "require 'cutorch'; cutorch.test()"       # compares each function with the CPU result
-lua -e "require 'cunn'; nn.testcuda()"           # the same for the nn layers
-lua -e "require 'cunn'; nn.testcuda{'SparseLinear_forward', 'SparseLinear_backward'}"
+git clone --recursive https://github.com/dibyendumajumdar/Suravi.git
+cd Suravi
+bash build/gpu_test.sh setup     # packages, NVIDIA driver, CUDA toolkit (uses sudo); then sudo reboot
+nvidia-smi                       # after the reboot: must show the card
+LANGS=lua bash build/gpu_test.sh all     # build Suravi, cutorch and cunn for Lua 5.5, run both test suites
+bash build/gpu_test.sh all               # the same for Lua 5.5 and Ravi
 ```
 
-Then the same with `ravi`. After that: wrap `take` and `put`, run the CUDA examples of
-`ravi-torch7-demos`, add both repositories to Suravi as submodules that are built only on request, and
-document them.
+* Everything goes into `~/gpu-test`. The file to keep is `~/gpu-test/gpu-test-logs.tar.gz`: build logs,
+  versions, and the test logs.
+* The tests are `cutorch.test()` and `nn.testcuda()`, which compare each function and layer with the CPU
+  result. If a run dies before its end (a failed assert on the device ends the process), the script runs
+  every test again in its own process and lists the ones that fail or crash.
+* `TESTS="SparseLinear_forward SparseLinear_backward" SUITES=cunn bash build/gpu_test.sh test` runs chosen tests.
+* The setup step was written without a machine to try it on; the build and test steps were tried in
+  Debian without a GPU. If the toolkit refuses the default compiler, pass another one:
+  `CMAKE_EXTRA=-DCMAKE_CUDA_HOST_COMPILER=g++-12`.
+* Stop the VM from the Azure portal ("Stopped (deallocated)") when not using it.
+
+After the tests pass: wrap `take` and `put`, run the CUDA examples of `ravi-torch7-demos`, add both
+repositories to Suravi as submodules that are built only on request, and document them.
 
 ## Known issues of the test tools
 

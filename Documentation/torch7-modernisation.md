@@ -197,6 +197,10 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 10 (planned) | Apply to `cutorch` and `cunn` the CUDA fixes of v0.4.1 and v1.0.0 listed under "CUDA fixes in PyTorch v0.4.1 and v1.0.0", after the first GPU test has passed | medium |
 | 11 (done) | A new package `autodiff` (repository `ravi-torch7-autodiff`) with a PyTorch-like interface (tensors with `backward()`, modules, optimizers), and a character-level GPT example in the demos, so that small GPTs can be learned and written in Lua. Gradient rules copied from `autograd`, no dependency on it. Design note: [autodiff-design.md](autodiff-design.md); all design questions settled with the repository owner. All 6 steps are done (the core: Variable, rules, `backward`, gradient check; broadcasting, negative dimensions, `x[k] = v`, `installGlobal`, speed measured; the gradient rules a GPT needs; `ad.functional`, `ad.nn` with layers and `wrap`, `ad.optim`; the `char-gpt` example in the demos; submodule of Suravi with build and test scripts, documentation page [t7autodiff.md](t7autodiff.md)) | medium |
 
+What is open on 30 Dec 2026: phases 8 and 10, both waiting for the test on a GPU. Ideas for further work on
+`autodiff`, in a suggested order, are in the section "What could be done next" of
+[autodiff-design.md](autodiff-design.md).
+
 Rules for the port:
 
 * Lua behaviour stays backward compatible: new arguments are optional and default to the old behaviour.

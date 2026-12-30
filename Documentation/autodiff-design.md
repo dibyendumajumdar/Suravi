@@ -4,7 +4,8 @@ Status: **implemented**, all six steps of the plan below, on 30 Dec 2026. The pa
 repository `ravi-torch7-autodiff` (branch `ravi-distro`), a submodule of Suravi. The user documentation is
 [t7autodiff.md](t7autodiff.md). This note is the design as it was agreed before the work, followed by the
 section **Progress**, which records for each step what was built, where it departs from the design, and
-the test results. Where the two disagree, Progress is right.
+the test results. Where the two disagree, Progress is right. The last section, **What could be done next**,
+lists possible further work.
 Part of the Torch7 work described in [torch7-modernisation.md](torch7-modernisation.md).
 
 ## Why
@@ -726,13 +727,74 @@ failures on Debian and Windows with Lua 5.5 and Ravi. The shell scripts pass `ba
 Not checked: a full build of Suravi from scratch with the edited scripts (it installs into the
 `Software` folders, which were left alone), the macOS and CentOS scripts, and `package_win64.ps1`.
 
-## What is left
+## What could be done next
 
-* GPU: `model:cuda()` is there but depends on the CUDA port (phase 8), which waits for a test on a GPU.
-* `torch.setnumthreads` does not set the thread count of OpenBLAS (step 5); a model with small tensors
-  needs `OMP_NUM_THREADS` set on a machine with many cores.
-* Not written: layers of autodiff's own for convolution, pooling and batch normalisation (`ad.nn.wrap`
-  covers them), learning rate schedulers, and gradient rules for Torch functions outside the 77 (a
-  function without a rule raises an error that names it).
-* Not measured: the speed of a whole model against the same model in `nn` (only a two layer network,
-  step 2), and a GPT of realistic size on a real text.
+Written 30 Dec 2026, after step 6. Nothing here is started or agreed; it is a list to choose from. The
+package has two purposes: the repository owner's own learning, and letting Lua users learn and build
+small GPTs without moving to PyTorch. The list is ordered by how much each item helps those two, and
+the sizes are guesses.
+
+### Suggested order
+
+| | What | Why | Size | Needs |
+|---|---|---|---|---|
+| 1 | Make `torch.setnumthreads` also set the OpenBLAS thread count | Without it a small model runs about 40 times slower on a machine with many cores unless the user knows to set `OMP_NUM_THREADS`. A newcomer will meet this first and think the package is slow. | small | a change in `ravi-torch7` (TH) |
+| 2 | Train `char-gpt` on a real text | The made-up text shows that the code works; it does not show what a GPT can do. A run on about 1 MB of real text, with the sizes, the time and a sample in the README, is what makes the example convincing. | small | a text file, which has to be downloaded (permission), and some hours of CPU |
+| 3 | The pieces of a longer training run | See "For training", below. Each is small, and a run of hours needs most of them. | small each | - |
+| 4 | Measure where the time of a step goes | Only a two layer network was measured (step 2), and 8% of that is unexplained. For the GPT nothing is known: how much is BLAS, how much is the Lua between the calls, how much is copying in `contiguous` and in the gradient sums. Until this is measured any speed work is a guess. | small - medium | - |
+| 5 | A tutorial that builds up to the GPT | The page `t7autodiff.md` is a reference. A learner needs the order: a Variable and its graph, `backward` by hand on three numbers, a rule, a linear model, a module, an optimizer, attention, the GPT. Most of the code exists in the tests and the example. | medium | - |
+| 6 | Two or three small examples beside the GPT | A classifier on MNIST and a character model without attention, each under 100 lines, in the example runner. They show the package on tasks where `nn` versions exist in the demos, so results and speed can be compared. | small | - |
+| 7 | GPU | `model:cuda()` exists and the rules call Torch methods, so most of it should work once `cutorch` does. What will not: the helpers that build tensors by type name, the byte masks, and anything `cutorch` lacks. A GPT of useful size needs this. | medium | phase 8 (the test on a GPU) and phase 10 |
+| 8 | GPT-2 weights | Loading the published GPT-2 weights and writing text with them, as nanoGPT does. See below; this is the largest item and can be left out. | large | downloads; a tokenizer |
+
+### For training (item 3)
+
+None of these exist yet:
+
+* `stateDict` and `loadStateDict` for the optimizers, so that a run can be stopped and continued. The
+  example saves the model only.
+* Learning rate schedules as objects (warm-up, cosine, step). The example computes the rate in the
+  loop and calls `optimizer:setLr`, which works; schedules would only be tidier.
+* `ignoreIndex` and class weights in `F.crossEntropy` and `F.nllLoss`, for padded sequences.
+* Gradient accumulation over several batches. It works today by calling `backward` several times before
+  `step`, since gradients add up; it needs a test and a line in the documentation, not code.
+* `MultiheadAttention` and `F.scaledDotProductAttention`, taken from the example into the package, so
+  that the next model does not copy them. Arguable: for learning it is better to see them in the example.
+* A loader that reads a large text in pieces. `text.lua` holds the whole text in memory as one tensor,
+  which is fine up to some hundreds of MB.
+
+### GPT-2 weights (item 8)
+
+Three separate things are needed, and the first two are useful without the third:
+
+* A byte pair tokenizer in Lua that reads the GPT-2 vocabulary files. Pure Lua, some hundreds of lines.
+* Model sizes: the smallest GPT-2 has 124 million parameters. That is about 500 MB in single precision,
+  and a forward pass on a CPU takes seconds; writing text is possible, training is not, without a GPU.
+* The weights. PyTorch checkpoint files cannot be read from Lua (they are Python pickles). The practical
+  route is a short Python script, run once by whoever has PyTorch, that writes each tensor in a plain
+  format which Lua reads. That makes Python a requirement for this one step, which goes against the
+  purpose of the package; it should be an optional extra and not something the examples depend on.
+
+### Smaller things
+
+* Gradient rules for more functions as they are needed (`cumprod`, `prod`, `digamma` and others have
+  none). A function without a rule raises an error that names it, so nothing fails silently.
+* Layers of its own for convolution, pooling and batch normalisation. `ad.nn.wrap` uses the `nn` ones,
+  which are faster than anything written with Variables would be, so this is low value.
+* `expand` with `-1`, and negative indexes in `x[-1]`.
+* Check `package_win64.ps1` with the `NOTICE` change, and the macOS and CentOS build scripts, at the
+  next full build.
+
+### Not suggested
+
+* Second derivatives. The rules work on plain tensors, not on Variables, so every rule would have to be
+  rewritten. The design chose this for speed and simplicity (see "Design").
+* Reading PyTorch files directly, mixed precision, compiling the graph. Much work, and outside what a
+  package for learning needs.
+* Changing `autograd`. It stays as it is for the existing demos.
+
+### The rest of the Torch work
+
+Outside `autodiff`, the open items of [torch7-modernisation.md](torch7-modernisation.md) are phase 8
+(the test of `cutorch` and `cunn` on a GPU, waiting for the Azure quota) and phase 10 (the CUDA fixes
+from PyTorch v0.4.1 and v1.0.0, held until that test). Item 7 above comes after both.

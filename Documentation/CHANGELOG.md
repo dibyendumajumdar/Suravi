@@ -16,6 +16,10 @@ The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
   as large as the input, now raise an error instead of reading outside the input.
 * nn: `SpatialFractionalMaxPooling` accepts an output size that fits exactly.
 * nn: `VolumetricConvolution` uses OpenMP when unfolding.
+* nn: the loss criterions have a `reduce` field; set to `false` they return the loss of each element or sample.
+  `backward` takes an optional `gradOutput`. `SpatialClassNLLCriterion` takes an `ignoreIndex`.
+* nn: `SoftMax`, `LogSoftMax` and `SoftMin` take the dimension to normalise over.
+* nn: `ELU` has a `scale` field; `SpatialUpSamplingBilinear` and `UpSampling` have an `alignCorners` field.
 
 ## December 2026
 

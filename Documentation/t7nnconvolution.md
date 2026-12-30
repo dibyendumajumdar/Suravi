@@ -891,6 +891,15 @@ oW = (iW - 1)(scale - 1) + iW
 
 There are no learnable parameters.
 
+By default the corner pixels of the input and of the output are lined up, as they always were.
+Set the field `alignCorners` to `false` to line up the outer edges of the corner pixels instead,
+which is what most other libraries now do by default:
+
+```lua
+module = nn.SpatialUpSamplingBilinear(2)
+module.alignCorners = false
+```
+
 <a name="nn.SpatialZeroPadding"></a>
 ### SpatialZeroPadding ###
 
@@ -1285,3 +1294,12 @@ oW = (iW - 1)(scale - 1) + iW
 ```
 
 There are no learnable parameters.
+By default the corner pixels of the input and of the output are lined up, as they always were.
+Set the field `alignCorners` to `false` to line up the outer edges of the corner pixels instead,
+which is what most other libraries now do by default:
+
+```lua
+module = nn.UpSampling(2, 'linear')
+module.alignCorners = false
+```
+

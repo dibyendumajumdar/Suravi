@@ -184,7 +184,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 1 (done) | TH fixes and `log10` / `log2` from section 2 | small |
 | 2 (done) | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
 | 3a (done) | THNN files with unchanged interface: review and take the fixes | medium |
-| 3b | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
+| 3b (done) | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
 | 3c | New THNN functions with new Lua modules, tests and docs | medium |
 | 4 | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
 | 5 | New Lua modules from section 6, in order of usefulness | open ended |
@@ -246,6 +246,7 @@ pragmas, and new exported symbols.
 | 29 Dec 2026 | 2 | New Lua functions (section 3) and the `scatter` / `scatterAdd` small index fix. Tested: Debian Lua 5.5 (torch 192 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter (torch, nn) and JIT (torch; nn passed except the flaky `LookupTable` test, see below), Windows Lua 5.5 (torch 192, nn 212). Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `2fc7921` |
 | 30 Dec 2026 | 1 + 2 | Level 3 run: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). All results equal the `1.0-Beta9` baseline; the only extra failures were single runs of the flaky tests listed below. The luv tests were not run (luv does not use torch). Suravi's `ravi-torch7` pointer moved | Suravi: `ravi-torch7` at `2fc7921` |
 | 30 Dec 2026 | 3a | THNN fixes for the 17 files listed as "changed bodies only" (details below). Tested: Debian Lua 5.5 and Ravi (nn 216 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 216). The new tests fail on the `1.0-Beta9` library, as intended. Suravi's `ravi-torch7-nn` pointer is not moved yet; that follows the next full run | ravi-torch7-nn `4c5e680` |
+| 30 Dec 2026 | 3b | THNN signature changes with binding, Lua modules, tests and docs (details below). Tested: Debian Lua 5.5 and Ravi (nn 222 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 222). Suravi's `ravi-torch7-nn` pointer is not moved yet | ravi-torch7-nn `3a17403` |
 
 ### Phase 3a details
 
@@ -290,6 +291,45 @@ New nn tests: `ConvolutionKernelLargerThanInput`, `SpatialReflectionPadding_padd
 
 Test set-up note: building one library into a copy of an install does not work, because the
 torch CMake files inside the copy still hold the original prefix. Build into the install itself.
+### Phase 3b details
+
+`lib/THNN/generic` now equals v0.4.0 for every file that both have, apart from the differences
+listed under phase 3a (`%lld`, the dilated kernel check, the `im2col` helpers, OpenMP off in
+`FeatureLPPooling`). `THNN.h` is the v0.4.0 header without the declarations of the nine new layers
+(phase 3c) and with `SpatialDepthWiseConvolution` kept. `linear_upsampling.c` is new (a helper).
+
+Binding: `lib/THNN/THNNwrap.lua` entries were regenerated for the 43 functions whose argument types
+changed. `reduce` (true), `align_corners` (true) and `padding_mode` (0) are given defaults, so a
+direct THNN call without them still works. Direct calls of functions whose arguments changed in the
+middle of the list (`gradOutput` of the criteria, `dim` of SoftMax, `ELU`, `PReLU`, `Sigmoid`,
+`Tanh`, the volumetric convolutions) must use the new list. In Suravi only nn itself calls THNN.
+
+Lua modules: every module gives the same result as before when used as before. New options:
+
+| Module | New | Default |
+|---|---|---|
+| the 10 criteria with `reduce` | field `reduce`; `backward(input, target, gradOutput)` | one number, as before |
+| `SpatialClassNLLCriterion` | third constructor argument `ignoreIndex` | -100: nothing ignored |
+| `SoftMax`, `LogSoftMax`, `SoftMin` | constructor argument `dim` (counted from 1) | dimension 1 for 1D and 3D input, else 2 |
+| `ELU` | field `scale` | 1 |
+| `SpatialUpSamplingBilinear`, `UpSampling` | field `alignCorners` | true |
+
+The helpers for `reduce` are `Criterion:lossOutput` and `Criterion:lossGradOutput` in `Criterion.lua`.
+The C code always wants a `gradOutput`, so the modules pass a one element tensor holding 1 when
+the caller gives none.
+
+Behaviour notes:
+
+* `ELU` with `inplace` no longer computes the gradient in place (v0.4.0 dropped that from the C code);
+  the output is still in place. Results are the same.
+* `PReLU` no longer uses `gradWeightBuf` and `gradWeightBuf2`; the field `nOutputPlane` stays but
+  the C code reads the number of planes from the weight.
+* `SoftMax` and `LogSoftMax` accept input of any number of dimensions (it was 1 to 4).
+* There is no Lua module for `SpatialGridSamplerBilinear` or `VolumetricFullDilatedConvolution`;
+  only the binding changed for those.
+
+New nn tests: `Criterion_reduceFalse_elementwise`, `Criterion_reduceFalse_perSample`,
+`SpatialClassNLLCriterion_reduceAndIgnoreIndex`, `SoftMax_dim`, `ELU_scale`, `UpSampling_alignCorners`.
 
 ## Known flaky tests
 
@@ -309,3 +349,7 @@ in 30 of 180 runs on the new build and in 35 of 180 on the `1.0-Beta9` build; th
 identical numbers on both for the same seeds. In the full autograd test it showed up in 6 of 75 runs on the
 new build and in none of 75 on `1.0-Beta9`. That difference is not explained; the likely cause is that the
 random numbers the test gets depend on what ran before it.
+
+`nn.test` `VolumetricFractionalMaxPooling_Ratio` fails now and then with "error on state" (seen on
+Windows with Ravi, 30 Dec 2026). Repeated 60 times on Windows it failed once on the `1.0-Beta9` Ravi
+build and not at all on the new builds, so it is not caused by the port. Cause not looked into.

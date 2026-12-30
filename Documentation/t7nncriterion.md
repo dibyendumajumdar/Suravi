@@ -69,6 +69,38 @@ State variable which contains the result of the last [`forward(input, target)`](
 State variable which contains the result of the last [`backward(input, target)`](#nn.Criterion.backward) call.
 
 
+<a name="nn.Criterion.reduce"></a>
+## Losses per element: the `reduce` field ##
+
+These criterions have a `reduce` field: `AbsCriterion`, `BCECriterion`, `ClassNLLCriterion`,
+`DistKLDivCriterion`, `MSECriterion`, `MultiLabelMarginCriterion`, `MultiMarginCriterion`,
+`SmoothL1Criterion`, `SoftMarginCriterion` and `SpatialClassNLLCriterion`.
+
+By default `forward` returns one number, the sum or the average of the losses.
+When `reduce` is set to `false`, `forward` returns a `Tensor` of losses instead, and `sizeAverage` is not used:
+
+```lua
+criterion = nn.MSECriterion()
+criterion.reduce = false
+losses = criterion:forward(input, target)   -- same size as input
+```
+
+The size of that `Tensor` depends on the criterion:
+
+  * `AbsCriterion`, `BCECriterion`, `DistKLDivCriterion`, `MSECriterion`, `SmoothL1Criterion`,
+    `SoftMarginCriterion`: one loss for each element, so the size of `input`;
+  * `ClassNLLCriterion`, `MultiMarginCriterion`, `MultiLabelMarginCriterion`: one loss for each sample of the batch;
+  * `SpatialClassNLLCriterion`: one loss for each pixel, `batch x height x width`.
+
+`backward(input, target)` then gives the gradient of the sum of these losses.
+`backward(input, target, gradOutput)` takes a `Tensor` of the same size as the losses and multiplies
+the gradient of each loss by its element of `gradOutput`. This is how to give each sample or element
+its own weight. With `reduce` at its default, `gradOutput` may be a `Tensor` with one element,
+which scales the whole gradient.
+
+`SpatialClassNLLCriterion([weights, sizeAverage, ignoreIndex])` now also takes an `ignoreIndex`,
+as `ClassNLLCriterion` does: pixels with that target add nothing to the loss or to the gradient.
+
 <a name="nn.AbsCriterion"></a>
 ## AbsCriterion ##
 

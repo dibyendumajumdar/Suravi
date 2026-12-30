@@ -105,7 +105,7 @@ gnuplot.grid(true)
 ## SoftMax ##
 
 ```lua
-f = nn.SoftMax()
+f = nn.SoftMax([dim])
 ```
 
 Applies the `SoftMax` function to an n-dimensional input `Tensor`, rescaling them so that the elements of the n-dimensional output Tensor
@@ -134,11 +134,15 @@ Note that this module doesn't work directly with [`ClassNLLCriterion`](t7nncrite
 Use [`LogSoftMax`](#nn.LogSoftMax) instead (it's faster).
 
 
+`nn.SoftMax(dim)` normalises over dimension `dim` of the input, whatever the number of dimensions.
+Without `dim` the layer behaves as it always did: it normalises over the first dimension of a 1D or 3D
+input and over the second dimension otherwise.
+
 <a name="nn.SoftMin"></a>
 ## SoftMin ##
 
 ```lua
-f = nn.SoftMin()
+f = nn.SoftMin([dim])
 ```
 
 Applies the `SoftMin` function to an n-dimensional input `Tensor`, rescaling them so that the elements of the n-dimensional output `Tensor` lie in the range `(0,1)` and sum to `1`.
@@ -161,6 +165,10 @@ gnuplot.grid(true)
 
 ![](image/softmin.png)
 
+
+`nn.SoftMin(dim)` normalises over dimension `dim` of the input, whatever the number of dimensions.
+Without `dim` the layer behaves as it always did: it normalises over the first dimension of a 1D or 3D
+input and over the second dimension otherwise.
 
 <a name="nn.SoftPlus"></a>
 ### SoftPlus ###
@@ -252,7 +260,7 @@ gnuplot.grid(true)
 ## LogSoftMax ##
 
 ```lua
-f = nn.LogSoftMax()
+f = nn.LogSoftMax([dim])
 ```
 
 Applies the `LogSoftMax` function to an n-dimensional input `Tensor`.
@@ -277,6 +285,10 @@ gnuplot.grid(true)
 
 ![](image/logsoftmax.png)
 
+
+`nn.LogSoftMax(dim)` normalises over dimension `dim` of the input, whatever the number of dimensions.
+Without `dim` the layer behaves as it always did: it normalises over the first dimension of a 1D or 3D
+input and over the second dimension otherwise.
 
 <a name="nn.Sigmoid"></a>
 ## Sigmoid ##
@@ -536,6 +548,9 @@ gnuplot.grid(true)
 
 ![](image/elu.png)
 
+
+The module has a `scale` field (default 1) that multiplies the output: `f(x) = scale * ELU(x)`.
+With `alpha = 1.6732632423543772` and `scale = 1.0507009873554805` this is the SELU function.
 
 <a name="nn.LeakyReLU"></a>
 ## LeakyReLU ##

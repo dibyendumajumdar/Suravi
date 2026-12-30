@@ -194,6 +194,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 7 (done) | Add the `rnn` package and `torchx`: port both to Ravi and Lua 5.5, add to Suravi (see the phase 7 details) | medium |
 | 8 (in progress) | CUDA backend: `cutorch` and `cunn` with THC and THCUNN from PyTorch v0.4.0. Compiles for Lua 5.5 and Ravi; the test on a GPU is still to do (see the phase 8 details) | large |
 | 9 (done) | Add the `graph` and `nngraph` packages: port both to Ravi and Lua 5.5, add to Suravi (see the phase 9 details) | small |
+| 10 (planned) | Apply to `cutorch` and `cunn` the CUDA fixes of v0.4.1 and v1.0.0 listed under "CUDA fixes in PyTorch v0.4.1 and v1.0.0", after the first GPU test has passed | medium |
 
 Rules for the port:
 
@@ -260,6 +261,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 6 | Fixes taken by hand from PyTorch v0.4.1 and v1.0.0 in TH, THNN, nn and optim, and `torch.erfc` (details below). Tested: Debian and Windows with Lua 5.5, Ravi and Ravi JIT (torch 201 tests, nn 246, rnn 89, optim), then a level 3 run on all four at baseline. Suravi pointers moved | `ravi-torch7` `ec81a9a`, `ravi-torch7-nn` `bc70415`, `ravi-torch7-optim` `1d37446`; Suravi: pointers at these |
 | 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322`, `031afae` (take) and `0768061` (put, with ravi-torch7 `a272bf7`), cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
 | 30 Dec 2026 | 9 | `graph` and `nngraph` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian and Windows, Lua 5.5, Ravi and Ravi JIT (graph 8 tests, nngraph 41 tests). The drawing code has only run against a stand-in for Graphviz | `ravi-torch7-graph` `f2b88b7`, `ravi-torch7-nngraph` `e0f62ce` |
+| 30 Dec 2026 | 10 | Comparison only: THC and THCUNN at v0.4.1 and v1.0.0 against v0.4.0. About 14 fixes for `cutorch` and 10 for `cunn` listed with their state (see "CUDA fixes in PyTorch v0.4.1 and v1.0.0"). Nothing applied | this document |
 
 ### Phase 3a details
 
@@ -804,6 +806,102 @@ bash build/gpu_test.sh all               # the same for Lua 5.5 and Ravi
 
 After the tests pass: run the CUDA examples of `ravi-torch7-demos`, add both
 repositories to Suravi as submodules that are built only on request, and document them.
+
+### CUDA fixes in PyTorch v0.4.1 and v1.0.0: the comparison (nothing applied yet)
+
+Phase 6 took fixes from v0.4.1 and v1.0.0 for the CPU code only. On 30 Dec 2026 the same comparison was
+made for `aten/src/THC` and `aten/src/THCUNN` (about 53,000 diff lines, almost all refactoring: C to C++,
+tensors with no or empty dimensions, the `reduction` enum, moves to ATen). The four diffs were each read
+by a separate reviewer; for every item in the tables below marked "checked", the changed lines were then
+looked up by hand in both PyTorch tags and the old line was found in our `cutorch` / `cunn`. Nothing
+was compiled or run, and none of it is applied: the plan is to apply it after the first GPU test of the
+v0.4.0 code has passed, so that a failure can be attributed.
+
+To repeat: `git diff -M -w v0.4.0 v0.4.1 -- aten/src/THC` and so on in a clone that has the three tags.
+Layers that v1.0.0 deleted from THCUNN were compared with `aten/src/ATen/native/cuda`.
+
+**cutorch (THC): to take**
+
+| What | From | Now in our code | Size | State |
+|---|---|---|---|---|
+| `rshift` on float and double tensors multiplies by 2^n instead of dividing (`generic/THCTensorMathPairwise.cu`) | v0.4.1 | wrong result for every input | 1 line | checked |
+| `cmax(x, value)` and `cmin(x, value)` keep a nan (`TensorMaxValueOp`, `TensorMinValueOp`) | v0.4.1 | nan replaced by `value`; the CPU was fixed in phase 6 | 4 lines | checked |
+| `min`, `max` (all and along a dimension, with indexes) return nan when there is one (`ReduceMin`, `ReduceMax`, `MinValuePair`, `MaxValuePair`) | v0.4.1 | result depends on where the nan is | 4 lines, plus `THCNumerics<T>::isnan` and `isinf`, which v0.4.0 does not have | checked |
+| `norm` with `p = math.huge` (v0.4.1) and `-math.huge` (v1.0.0); `renorm` with `p = math.huge` (v0.4.1) | both | 1 or nan; the CPU was fixed in phase 6 | one branch per function; upstream wrote it against a refactored reduce, so it has to be rewritten for ours | checked |
+| `dist` with `p` of `math.huge`, `-math.huge` and 0 | v1.0.0 | inf, nan or 1; the CPU was fixed in phase 6 | about 20 lines | checked |
+| `multinomial` with one sample could return a category of probability 0 (uniform sample of exactly 0, or on a bucket boundary) | v1.0.0 | as described | about 6 lines in `sampleMultinomialOnce` | checked |
+| `multinomial`: device asserts for inf and nan probabilities | v0.4.1 | silent | 2 lines | checked |
+| `arange` rejects bounds that are not finite and sizes that overflow | v1.0.0 | undefined cast, then a resize | 5 lines; apply to `range` too, as on the CPU (upstream did not) | checked |
+| `min` / `max` start from -inf / +inf, not from the largest finite number | v1.0.0 | a tensor of only `-inf` has max `-FLT_MAX` | small | checked |
+| float or double copied to a Byte tensor goes through `int64_t` (`CopyOp`) | v1.0.0 | negative value is undefined; the CPU was fixed in phase 6 | 1 line | checked |
+| `THCNumerics<double>::abs` uses `fabs` in place of `::abs` | v1.0.0 | can pick the integer `abs` on the host | 1 line | checked |
+| `btrifact` with result tensor and 1 x 1 matrices transposes the wrong dimensions | v1.0.0 | wrong shape, one matrix factorised; needs MAGMA | delete 3 lines | lines checked, reasoning is the reviewer's |
+| sort comparator of `overlappingIndices` returns only 0 or 1 (used by gather, scatter) | v0.4.1 | invalid for `qsort`; probably harmless in practice | one function | checked |
+| new `erfc` | v0.4.1 | CPU has `torch.erfc` since phase 6, GPU not | small | reported |
+
+**cutorch: lower value or doubtful**
+
+* `mean` along a dimension of an integer tensor overflows before the division (v0.4.1). The fix is part of
+  the reduce refactoring; a port needs its own path for integer types. Reported, not checked.
+* `THC_reduceAll` used a scratch buffer shared per device and stream; v0.4.1 allocates. Only matters
+  with several host threads on one state.
+* `diag` with `k` outside the matrix (empty result) and `topk` on non-contiguous input: belong to the
+  refactoring, not needed on v0.4.0.
+* MAGMA: `gesdd` in place of `gesvd`, zero-filled outputs when vectors are not asked for (v1.0.0).
+* Two new mistakes in v0.4.1 not to copy: `ScalarInv<half>` tests `__CUDA_ARCH_` (misspelt), and the
+  new `collapseDims` resets the stride of an excluded dimension.
+
+**cutorch: CPU fixed in phase 6, GPU has no upstream fix** (to do ourselves if the two are to agree):
+`multinomial` without replacement asking for more samples than categories with probability above
+zero; `range` with bounds that are not finite. `normal()` on a view needs nothing (THC copies through a
+contiguous tensor).
+
+**cunn (THCUNN): to take**
+
+| What | From | Now in our code | Size | State |
+|---|---|---|---|---|
+| max pooling gives nan for a window with a nan: `SpatialDilatedMaxPooling`, `SpatialAdaptiveMaxPooling`, `VolumetricAdaptiveMaxPooling`, `VolumetricDilatedMaxPooling` | v0.4.1 | nan dropped; a window of only nan gives `-FLT_MAX` and index -1, and the backward of `SpatialAdaptiveMaxPooling` then writes at offset -1 | 1 line each, needs `isnan` from above | checked |
+| the same in the second kernel of `VolumetricDilatedMaxPooling` (the template for kernel widths 1 to 7), which **upstream missed** and still has `if (max < val)` at v1.0.0 | ours | as above | 1 line | checked |
+| the same in `TemporalMaxPooling` and the two fractional max poolings, which upstream did not touch; our CPU `TemporalMaxPooling` has the nan test | ours | nan dropped | 1 line each | reported |
+| `HardTanh` passes a nan through | v0.4.1 | gives `max_val`; the CPU was fixed in phase 6 | 3 lines | checked |
+| `Col2Im` (`nn.Fold`) checks the rows and the number of blocks of the input against the output size | v0.4.1 | no check: too few blocks is a read past the end of the input on the GPU | about 15 lines | checked |
+| a kernel larger than the padded input is rejected: `Im2Col`, `Col2Im`, `SpatialDilatedConvolution`, `VolumetricDilatedConvolution` | v1.0.0 (`div_rtn`) | accepted when the stride is above 1; the result is computed with extra zero padding | 1 line per dimension; do it with an explicit check as on the CPU (phase 3a, phase 6) | checked |
+| leaks: `VolumetricMaxUnpooling_updateOutput` (one reference per call), `MultiLabelMarginCriterion_updateOutput` (`istarget`), `MultiMarginCriterion_updateGradInput` (`gradOutput`) | v0.4.1 | leak on every call | 1 to 6 lines each | checked |
+| `SpatialDepthwiseConvolution` accepts non-contiguous input, weight and gradOutput | v0.4.1, v1.0.0 | assertion failure | about 10 lines | checked |
+| `__launch_bounds__` on the two kernels of `VolumetricConvolution.cu` (and on `im2col.h`, v0.4.1) | v1.0.0 | a block of 1024 threads may fail to launch with some compilers | 2 lines | checked |
+| linear upsampling backward (`SpatialUpSamplingBilinear`, `TemporalUpSamplingLinear`, `VolumetricUpSamplingTrilinear`) wrote into a copy when `gradInput` is not contiguous | v0.4.1 | result lost in that case; our modules do not produce it | delete 2 lines per function | reported |
+
+**cunn: needs a decision or a look on the GPU**
+
+* `Threshold` (and so `ReLU`) with a nan input: v1.0.0 passes the nan through (`x <= threshold ? value : x`);
+  before, the nan became `value` with gradient 0. Our CPU code still has the old behaviour too, because
+  phase 6 did not compare the layers that v1.0.0 moved to ATen. If taken, take it on both sides.
+* `PReLU` gradient of the weight: `input * gradOutput * (input <= 0)` gives nan for an infinite value at a
+  positive input; v1.0.0 uses a conditional. Only for values that are not finite.
+* `LookupTable` `accGradParameters` kernel was rewritten in v0.4.1 (ballot and leader election in place of
+  shuffle and warp divergence; sums in the accumulate type). It is not clear from the code whether this
+  fixed wrong results. The old kernel relies on the threads of a warp running in step, which newer GPUs
+  do not promise. **Look at the `LookupTable` tests first on the GPU**; if they fail, take the new kernel.
+
+**cunn: looked at and not to take**
+
+* `BCECriterion` `log(x)` with a special case for 0 (v0.4.1): not taken on the CPU either, the gradient
+  kept the old formula.
+* Pooling output size from `pooling_shape.h` (v1.0.0): accepts a kernel larger than the input; ours rejects.
+* Nearest upsampling rewritten for an output size (v0.4.1): a new interface, as on the CPU.
+* `int` to `int64_t` in `im2col` and the volumetric kernels: only matters from 2^31 column elements.
+* `SoftMax` and `LogSoftMax` left THCUNN in v0.4.1 (moved); the deleted code was not reviewed.
+* `BatchNormalization`, the grid samplers and the fused RNN kernels moved to ATen in v1.0.0: compared,
+  no fix found (differences in rounding, half tensors and interface only).
+
+**cunn: CPU fixed in phase 6, GPU has no upstream fix**: `MSECriterion` sums a float loss in float on the
+GPU (`accreal` is float for `CudaTensor`), and linear upsampling computes positions in float for float
+tensors. Both are a matter of precision, not of wrong results.
+
+**Limits of the comparison**: read from diffs, without commit history, so "fix" is judged from the code.
+Not read: the deleted `SoftMax` files, part of the new nearest upsampling and grid sampler code, the
+host code of the RNN kernels, and most half tensor changes. Items marked "reported" were not looked up
+by hand.
 
 ### Phase 9 details: graph and nngraph
 

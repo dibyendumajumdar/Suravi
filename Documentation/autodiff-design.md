@@ -375,7 +375,7 @@ buffers, so `nn` will stay the fastest of the three.
 | 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium, **done** |
 | 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small, **done** |
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small, **done** |
-| 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium |
+| 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium, **done** |
 | 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
 | 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
 
@@ -392,7 +392,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. Steps 1 to 3 are done (see below); the next step is step 4.
+No questions are open. Steps 1 to 4 are done (see below); the next step is step 5.
 
 ## Progress
 
@@ -568,3 +568,77 @@ checked as a whole.
 |---|---|---|---|
 | Debian (two runs) | 35 tests, 439 checks, 0 failures | same | same |
 | Windows | 35 tests, 439 checks, 0 failures | same | same |
+
+### Step 4 (30 Dec 2026): functional forms, modules, the nn wrapper, optimizers
+
+`ravi-torch7-autodiff` branch `ravi-distro`. New files:
+
+| File | Content |
+|---|---|
+| `functional.lua` (`ad.functional`) | `relu`, `tanh`, `sigmoid`, `gelu` (exact with `erf`, or the tanh approximation), `softmax`, `logSoftmax`, `crossEntropy`, `nllLoss`, `mseLoss` (each with `reduction` mean, sum or none), `linear`, `embedding`, `layerNorm`, `dropout`. All are written with operations on Variables and have no rules of their own. `softmax` and `logSoftmax` take the largest value off first, as a constant, so that `exp` cannot overflow. |
+| `modules.lua` (`ad.nn`, `ad.class`) | The class helper, `Module`, the layers `Linear`, `Embedding`, `LayerNorm`, `Dropout`, `ReLU`, `GELU`, `Tanh`, `Sigmoid`, `Sequential`, `ModuleList`; `parameter`, `clipGradNorm`; `wrap`. |
+| `optimizers.lua` (`ad.optim`) | `SGD`, `Adam`, `AdamW`, with parameter groups. |
+
+Changed: `gradcheck.lua` takes Variables in its list (so `ad.gradcheck(f, model:parameters())` works)
+and makes its numerical calls without recording; `util.indexAdd` uses the tensor function `indexAdd`
+(the gradient of an embedding lookup was a Lua loop over the indexes).
+
+**Decisions taken while building, to review:**
+
+* **File names.** The note planned `nn.lua` and `optim.lua`. They are `modules.lua` and
+  `optimizers.lua`: with `./?.lua` in the Lua path, a file `nn.lua` in the current directory would be
+  loaded by `require 'nn'` in place of the Torch7 package. The tables are still `ad.nn` and `ad.optim`.
+* **Classes.** `ad.class` is a small class system of its own (a metatable per class, `__init`,
+  calling the class makes an object), not built on `torch.class`: that one registers every class name
+  globally, and user models would collide with each other and with `nn`. The price is that a model
+  object cannot be written with `torch.save`; `stateDict` is the way to save, as in PyTorch.
+* **Finding parameters.** A field holding a Variable with `requiresGrad` is a parameter; a field
+  holding a module is a child; other tables are not looked into (use `ModuleList` for a list). Field
+  names are visited numbers first, then strings in order, so module 10 of a `Sequential` comes after
+  module 9. The same Variable in two fields is one parameter (weight tying works).
+* **`Linear` weight is `nOut x nIn`**, as in PyTorch and in Torch7's `nn.Linear`, with the same
+  initialisation (uniform within `1/sqrt(nIn)`). `Embedding` starts from normal(0, 1), `LayerNorm`
+  from 1 and 0.
+* **`stateDict` holds parameters only**, not other Variables kept in fields (PyTorch's buffers).
+* **Optimizers** take the option names `lr`, `momentum`, `dampening`, `weightDecay`, `nesterov`,
+  `betas`, `eps`; an unknown name is an error. Formulas are PyTorch's (Adam adds `eps` after the
+  bias correction of the second moment; the `optim` package adds it before, a difference of the order
+  of `eps`). State is kept per parameter in a table with weak keys.
+* **`crossEntropy` has no `ignoreIndex`** and no class weights.
+* **`nn.wrap`** passes the wrapped module's weights to the engine as extra arguments, so the result
+  is recorded even when the input needs no gradient. Its rule calls `zeroGradParameters` and
+  `backward` of the module once per use and hands out copies. The Variables share the weight tensors
+  of the module. If the module was called again since the forward that is being differentiated, its
+  forward is repeated with the old input first to restore its internal state; that is wrong for a
+  module that draws random numbers in forward. One tensor in, one tensor out; tables are not handled.
+
+Tests added (52 tests and 654 checks in all):
+
+* functional: values against formulas written out by hand, known values of GELU, `crossEntropy`
+  value and gradient against `nn.CrossEntropyCriterion`, `mseLoss` against `nn.MSECriterion`, large
+  inputs to `softmax`, masked positions, numerical gradients of everything, the statistics of
+  `dropout`, error messages for bad targets;
+* modules: the class helper; names and order of parameters; `train` and `eval`; `zeroGrad`;
+  numerical gradients of all parameters of a model with `Linear`, `LayerNorm`, `Dropout` and a free
+  parameter; tied weights; `Sequential` and `ModuleList` (also with more than nine modules);
+  `stateDict` through a file and the errors of `loadStateDict`; conversion to float and back;
+* `nn.wrap`: a `Linear`; a convolution, `Tanh` and max pooling with autodiff operations before and
+  after; the same wrapped module used three times in one computation; training mode and type
+  conversion reaching the wrapped module;
+* optimizers: `SGD` (plain, momentum, dampening, Nesterov, weight decay), `Adam` and `AdamW` against
+  the formulas written out with numbers, to 1e-10; `Adam` against `optim.adam`; groups, defaults and
+  the errors; convergence;
+* a classifier (`Linear`, `GELU`, `LayerNorm`, `Dropout`, `Linear`, `crossEntropy`, gradient clipping)
+  trained with each optimizer to more than 85% accuracy.
+
+| | Lua 5.5 | Ravi | Ravi JIT |
+|---|---|---|---|
+| Debian (three runs) | 52 tests, 654 checks, 0 failures | same | same |
+| Windows | 52 tests, 654 checks, 0 failures | same | same |
+
+Two tests failed once each on random data during the work and were corrected: both were tolerances
+of the test, not errors of the code.
+
+Not done: convolution, pooling and batch normalisation layers of autodiff's own (`nn.wrap` covers
+them); learning rate schedulers (set `lr` with `optimizer:setLr`); the speed of a whole model has
+not been measured again since step 2.

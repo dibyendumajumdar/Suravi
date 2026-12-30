@@ -100,8 +100,8 @@ This package contains several optimization routines and a logger for [Torch](htt
 
 The [Autograd](t7autograd.md) package provide automatic differentiation of [Torch](https://github.com/dibyendumajumdar/ravi-torch7) expressions
 
-A PyTorch-like interface for it (tensors with `backward()`, modules, optimizers) is planned; see the
-[design note](autograd-pytorch-api-design.md). It is not implemented.
+A separate package with a PyTorch-like interface (tensors with `backward()`, modules, optimizers),
+`autodiff`, is planned; see the [design note](autodiff-design.md). It is not implemented.
 
 <a name="image.dok"></a>
 # Image package

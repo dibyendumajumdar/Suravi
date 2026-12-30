@@ -1,6 +1,8 @@
-# A PyTorch-like API for autograd: design note
+# autodiff: a PyTorch-like automatic differentiation package for Lua Torch (design note)
 
-Status: **design only, nothing implemented.** Written 30 Dec 2026.
+Status: **design only, nothing implemented.** Written 30 Dec 2026. The package is `autodiff`, in the
+repository `ravi-torch7-autodiff` (created by the repository owner on 30 Dec 2026 with a licence and a
+README only).
 Part of the Torch7 work described in [torch7-modernisation.md](torch7-modernisation.md).
 
 ## Why
@@ -16,7 +18,8 @@ Torch7's `nn` package needs a hand-written backward pass for every module. The `
 Suravi ([t7autograd.md](t7autograd.md)) removes that need, but its interface is functional:
 `grad(f)(params, x)`. PyTorch material uses a different interface: tensors that remember how they
 were computed, `loss:backward()`, modules that own their parameters, and optimizer objects.
-This note describes a layer that gives autograd that interface.
+This note describes a new package, `autodiff`, that has that interface. It takes the gradient rules of
+`autograd` as its starting point but does not depend on it.
 
 ## What user code should look like
 
@@ -44,10 +47,10 @@ for x, y in batches:
 becomes this Lua:
 
 ```lua
-local ag = require 'autograd.variable'
-local nn, F, optim = ag.nn, ag.functional, ag.optim
+local ad = require 'autodiff'
+local nn, F, optim = ad.nn, ad.functional, ad.optim
 
-local MLP = ag.class('MLP', nn.Module)
+local MLP = ad.class('MLP', nn.Module)
 function MLP:__init(n)
    nn.Module.__init(self)
    self.fc = nn.Linear(n, 4 * n)
@@ -71,19 +74,31 @@ end
 Differences a reader has to know are few and are the usual Torch7 ones: `:` for method calls, indexes
 from 1, camelCase names (`zeroGrad`, `requiresGrad`, `crossEntropy`), options in a table.
 
-## What autograd has today
+## What is taken from autograd
 
-Read from `ravi-torch7-autograd` (branch `ravi-distro`), `src/`:
+Read from `ravi-torch7-autograd` (branch `ravi-distro`), `src/`. That package is licensed under
+Apache 2.0, copyright 2015 Twitter, Inc.; `ravi-torch7-autodiff` has the Apache 2.0 licence too.
 
-| Piece | File | Use for this design |
+**Decided with the repository owner on 30 Dec 2026: `autodiff` copies what it needs and has no
+dependency on `autograd`.** `ravi-torch7-autograd` is not changed and stays in Suravi as the
+functional interface (`grad(f)`); nothing else in Suravi uses it (searched: demos, tutorials, `rnn`,
+`nn`, `optim` and the example runner do not load it). The copied files keep the Twitter copyright
+and licence notice and say that they were modified.
+
+| Piece of autograd | File | In autodiff |
 |---|---|---|
-| Gradient rules: about 70 functions and the operators, each declared as `module.gradient("name", {fn for arg 1, fn for arg 2, ...})` with the signature `function(g, ans, x, y, ...)` | `gradfuns.lua` | **Reused as they are.** They are the bulk of the value of the package and do not depend on the interface. |
-| The declaration mechanism: for each torch function it builds a descriptor (`name`, `fn`, `differentiable`, `unsupported`) and a wrapper that calls an "apply" function, which is passed in from outside | `overload.lua` | **Reused.** The apply function is already a parameter (`overload.install(nodeApply)`), so a second engine can be plugged in. |
-| Direct mode: a tape. `DirectTape.funOnly` installs the overloads, runs the user function, uninstalls; `gradOnly` walks the tape backwards | `runtime/direct/` | Not reused, see below. |
-| Optimised mode: records once and generates Lua source | `runtime/codegen/` | Not used. It cannot follow branches on data and does not fit the "tensor remembers its history" model. |
-| `nn` wrappers, losses, `util` (`logSoftMax`, `logSumExp`, `dropout`, `oneHot`), numerical `gradcheck` | `nnwrapper.lua`, `loss/`, `util.lua`, `gradcheck.lua` | Reused for wrapping existing `nn` layers and for the tests. |
+| Gradient rules: about 70 functions and the operators, each a list of functions, one per argument, with the signature `function(g, ans, x, y, ...)` | `gradfuns.lua` (700 lines) | **Copied and simplified.** They are the bulk of the value of the package. The few references to the code-generation engine are removed, and the rules are kept in a plain table by function name instead of being registered through the overload mechanism. |
+| Helpers the rules use: `unbroadcast`, `logSumExp`, `logSoftMax`, the slice copy functions | `gradfuns.lua`, `util.lua` | **Copied.** |
+| Numerical gradient check | `gradcheck.lua` | **Copied and adapted** to Variables, for the tests. |
+| The declaration and overload mechanism, which swaps the functions of the `torch` table while a function is being differentiated | `overload.lua` | Not taken. autodiff has its own, simpler dispatch (section 3). |
+| Direct mode: a tape. `DirectTape.funOnly` installs the overloads, runs the user function, uninstalls; `gradOnly` walks the tape backwards | `runtime/direct/` | Not taken, see below. The inner loop of `gradOnly` is the model for the new engine. |
+| Optimised mode: records once and generates Lua source | `runtime/codegen/` | Not taken. It cannot follow branches on data and does not fit the "tensor remembers its history" model. |
+| `nn` wrappers, the model and loss collections | `nnwrapper.lua`, `model/`, `loss/`, `module/` | Not taken. Wrapping an `nn` layer is a few lines in autodiff (section 4). |
 
-Two properties of the direct mode make it unsuitable as it stands:
+The price of copying is that the gradient rules exist twice. The line taken: new rules and fixes go
+into `autodiff`; `autograd` stays as ported.
+
+Two properties of autograd's direct mode make it unsuitable for this interface:
 
 * **The tape is one linear list that lives for one call of `grad`.** Nodes are created while the user
   function runs and the whole list is replayed backwards. With tensors that keep their history between
@@ -106,13 +121,12 @@ A new class, a Lua table with a metatable, holding:
 | `grad` | a `torch.Tensor` of the same size, or nil; filled by `backward` for leaves |
 | `gradFn` | nil for a leaf; otherwise a record `{desc, rules, inputs, argValues, seq}`: the function descriptor and gradient rules from `gradfuns.lua`, the input Variables, the raw argument values the rules need, and a sequence number |
 
-`ag.variable(tensor, {requiresGrad = true})` makes a leaf. A result requires a gradient if any input
+`ad.variable(tensor, {requiresGrad = true})` makes a leaf. A result requires a gradient if any input
 does; otherwise no `gradFn` is stored and the result is an ordinary value in a thin wrapper.
 
 The existing `DirectNode` is close to this (it has `value`, `fun`, `gradFun`, `args`, `argValues`,
 `outgrad`) but it registers itself on a tape and has no notion of a leaf that keeps its gradient.
-`Variable` is a new, small class and `DirectNode` and the functional `grad` are left untouched, so
-everything that works today keeps working.
+`Variable` is a new, small class in the new package.
 
 ### 2. The engine: a graph, not a tape
 
@@ -124,7 +138,7 @@ everything that works today keeps working.
 3. Seed the gradient of `loss` with 1 (it must be a scalar, or a gradient is passed in, as in PyTorch).
 4. For each node, for each input that requires a gradient, call the rule
    `rules[i](g, ans, table.unpack(argValues))` and add the result to that input's pending gradient.
-   This is the inner loop of `DirectTape.gradOnly`, kept as it is, including its special case for
+   This follows the inner loop of `DirectTape.gradOnly` in autograd, including its special case for
    functions that take a table of tensors (`cat`).
 5. For a leaf the pending gradient is **added** to `grad` (so gradients accumulate until
    `zeroGrad`, as in PyTorch). For other nodes it is dropped after use.
@@ -139,37 +153,34 @@ mode today and is enough for the aim.
 
 ### 3. How operations on Variables are found
 
-This is the main design choice. A Variable is a table, so `x:sum()`, `x + y` and `x[i]` are under our
-control through its metatable. `torch.sum(x)` is not: it is a function in the `torch` table that
-knows nothing about Variables.
+A Variable is a table, so `x:sum()`, `x + y` and `x[i]` are under our control through its metatable.
+`torch.sum(x)` is not: it is a function in the `torch` table that knows nothing about Variables.
 
-**Option A: keep autograd's overloads installed for good.** Call `overload.install(apply)` once when
-the layer is loaded, with an apply function that builds Variables. Then `torch.sum(x)`, `torch.cat{...}`
-and every tensor method work on Variables.
-Cost: every call of an overloaded torch function in the whole program, also in `nn`, `image` and
-user code that never uses Variables, goes through one extra function that scans its arguments.
-`defaultUnsupported` only raises an error when a Variable is passed, so plain code keeps working, but
-it is a global change made by a `require`.
+The rule table has, for each function name, the gradient functions and a kind: differentiable,
+no gradient (comparisons, `size`, `topk`), or creates a new tensor (`zeros`, `new`). From it two
+things are built when the package loads:
 
-**Option B: no global change; our own namespace.** Build two tables from the same declarations:
-methods for the Variable metatable (`x:sum()`, `x:view(...)`, the operators) and a table `ag.torch`
-with the free functions (`ag.torch.cat`, `ag.torch.sum`). `torch.sum(x)` on a Variable is then an
-error with a message that points to `x:sum()`.
-Cost: `overload.lua` keeps its list of declarations in a local variable; it needs a small accessor
-(about 10 lines) so a second consumer can read the descriptors and rules without installing them.
+* **methods** for the Variable metatable (`x:sum()`, `x:view(...)`, the operators, indexing);
+* a table **`ad.torch`** with the free functions (`ad.torch.cat`, `ad.torch.sum`, `ad.torch.zeros`).
 
-**Recommendation: B, with A available as an opt-in** (`ag.installGlobal()`), for people who want to
-paste PyTorch-shaped code that calls `torch.cat` on Variables. B keeps the layer free of side
-effects, which matters in a distribution where `nn`, `rnn` and `image` share one `torch` table. Method
-style (`x:sum()`) is also the form most PyTorch teaching code uses.
+Each entry does the same: unwrap the arguments, call the original Torch function on the raw
+tensors, and wrap the result in a Variable, with a `gradFn` if any argument required a gradient and
+recording is on. A method that has no rule raises an error that names the function, so a missing
+rule is seen at once and not as a wrong gradient.
 
-In both options the dispatch does the same thing as `nodeApply` in `DirectTape.lua`: unwrap the
-arguments, call the original function, and wrap the result in a Variable with a `gradFn` if any
-argument required a gradient and recording is on.
+**The `torch` table itself is not touched by default.** `torch.sum(x)` on a Variable is an error
+whose message points to `x:sum()` or `ad.torch.sum(x)`. This keeps `autodiff` free of side effects,
+which matters in a distribution where `nn`, `rnn` and `image` share one `torch` table.
+
+**Opt-in: `ad.installGlobal()`** wraps the functions of the `torch` table so that they accept
+Variables, for people who want to paste PyTorch-shaped code that calls `torch.cat` on Variables.
+Its cost is that every call of a wrapped torch function in the whole program then goes through one
+extra function that scans its arguments. This is what autograd does while a function is being
+differentiated; here it would stay on.
 
 ### 4. Modules
 
-`ag.nn.Module` is a base class in the PyTorch shape, not the Torch7 `nn.Module` shape:
+`ad.nn.Module` is a base class in the PyTorch shape, not the Torch7 `nn.Module` shape:
 
 * fields assigned in `__init` that are Variables with `requiresGrad` are parameters; fields that are
   Modules are children. Found by walking the object's fields, in sorted key order so the order is stable;
@@ -180,41 +191,41 @@ argument required a gradient and recording is on.
 * `model:stateDict()` and `model:loadStateDict(t)` return and take a table of name to tensor, saved
   with `torch.save`. No attempt is made to read PyTorch's own file format.
 
-`ag.class(name, parent)` is a small helper over `torch.class` so that user code does not need to know
+`ad.class(name, parent)` is a small helper over `torch.class` so that user code does not need to know
 about Torch class names.
 
 Layers to provide, each a few lines over the functional forms below:
 `Linear`, `Embedding`, `LayerNorm`, `Dropout`, `Sequential`, `ModuleList`, `ReLU`, `GELU`, `Tanh`,
 `Sigmoid`. A convolution and pooling set can follow later.
 
-**Using existing `nn` layers.** `ag.nn.wrap(nnModule)` turns any Torch7 `nn` module into an
-`ag.nn.Module`: its forward runs `updateOutput`, and its `gradFn` calls `updateGradInput` and
-`accGradParameters`. `nnwrapper.lua` already does this for the functional API. This gives access to
+**Using existing `nn` layers.** `ad.nn.wrap(nnModule)` turns any Torch7 `nn` module into an
+`ad.nn.Module`: its forward runs `updateOutput`, and its `gradFn` calls `updateGradInput` and
+`accGradParameters`. (autograd's `nnwrapper.lua` does the same for the functional interface.) This gives access to
 convolutions, pooling, batch normalisation and the rest of `nn` without writing gradient rules for
 them, at the price that such a layer is a black box to the engine.
 
 ### 5. Functional forms
 
-`ag.functional` (written `F`): `relu`, `gelu`, `tanh`, `sigmoid`, `softmax(x, dim)`,
+`ad.functional` (written `F`): `relu`, `gelu`, `tanh`, `sigmoid`, `softmax(x, dim)`,
 `logSoftmax(x, dim)`, `crossEntropy(logits, targets)`, `mseLoss`, `nllLoss`, `dropout(x, p, training)`,
 `embedding(weight, indexes)`, `layerNorm`, `linear`. Most are compositions of functions that already
-have rules (`util.logSoftMax` and the `loss` package are such compositions today). `crossEntropy`
+have rules (autograd's `util.logSoftMax` and its `loss` package are such compositions). `crossEntropy`
 takes class indexes from 1.
 
 ### 6. Optimizers
 
-`ag.optim.SGD`, `Adam`, `AdamW`: objects made from a list of parameters and an option table, with
+`ad.optim.SGD`, `Adam`, `AdamW`: objects made from a list of parameters and an option table, with
 `step()` and `zeroGrad()`. They update `p.data` in place from `p.grad`, with their state (momentum,
 moments) in a table keyed by parameter. The formulas are those of the `optim` package; `AdamW` is
 `Adam` with decoupled weight decay, which `optim` does not have. The learning rate schedulers added
 to `optim` in phase 5 take an optimizer state table and can be adapted with a thin wrapper.
 
 The existing `optim` functions are not used directly: they want one flat parameter vector and a
-closure, which is exactly the shape this layer is meant to hide.
+closure, which is exactly the shape this package is meant to hide.
 
 ### 7. Switching recording off
 
-`ag.noGrad(function() ... end)` runs the function with recording off and restores the previous state
+`ad.noGrad(function() ... end)` runs the function with recording off and restores the previous state
 also when the function raises an error. `x:detach()` returns a Variable that shares `data` and has no
 history. Sampling from a trained model and optimizer steps use these.
 
@@ -225,18 +236,18 @@ layer does not. The rules are simple instead:
 
 * A Variable that requires a gradient, or has a `gradFn`, has no in-place methods: `x:add(y)` returns a
   new Variable (Torch7's in-place form `x:add(y)` is given the out-of-place meaning, as autograd does
-  today for its nodes), and methods with no out-of-place meaning (`zero`, `fill`, `copy`, `resize`)
-  raise an error unless called inside `ag.noGrad`.
+  for its nodes), and methods with no out-of-place meaning (`zero`, `fill`, `copy`, `resize`)
+  raise an error unless called inside `ad.noGrad`.
 * `x.data` is the raw tensor. Code that changes it (optimizers, weight initialisation) is on its own.
-* `x[i] = v` on a tracked Variable is supported as autograd supports it now (`__internal_set`
-  has a rule), and is documented as slow.
+* `x[i] = v` on a tracked Variable is supported as autograd supports it (`__internal_set`
+  has a rule, which is copied), and is documented as slow.
 
 ### 9. Shapes and broadcasting
 
 Torch7 tensors do not broadcast. PyTorch code relies on it often (`x + bias`, `mask` against
 attention scores). Two levels:
 
-* **In this layer (planned):** the binary operators and `add`, `sub`, `cmul`, `cdiv`, `maskedFill`
+* **In autodiff (planned):** the binary operators and `add`, `sub`, `cmul`, `cdiv`, `maskedFill`
   on Variables expand their arguments to a common shape by the NumPy rule before calling Torch.
   `expand` is free (no copy) and already has a gradient rule; the gradient for the smaller argument is
   summed back with the existing `unbroadcast` helper in `gradfuns.lua`.
@@ -250,14 +261,14 @@ tensor interface; it depends on the CUDA port (phase 8) and is not part of a fir
 
 ## Gradient rules to add
 
-Rules exist for: `add`, `cmul`, `mul`, `div`, `cdiv`, `pow`, `exp`, `log`, `log1p`, `sqrt`, `tanh`,
+Rules that autograd has and that are copied: `add`, `cmul`, `mul`, `div`, `cdiv`, `pow`, `exp`, `log`, `log1p`, `sqrt`, `tanh`,
 `sigmoid`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `abs`, `clamp`, `sum`, `mean`, `min`, `max`, `cmin`,
 `cmax`, `view`, `viewAs`, `reshape`, `expand`, `expandAs`, `transpose`, `t`, `squeeze`,
 `repeatTensor`, `select`, `narrow`, `index`, `gather`, `scatter`, `cat`, `split`, `clone`, `copy`,
 `contiguous`, `bmm`, `baddbmm`, `ger`, `inverse`, the operators (matrix product is the `*` operator),
 and indexing.
 
-Needed for a small GPT and missing (checked by name in `gradfuns.lua`):
+Needed for a small GPT and not in autograd (checked by name in `gradfuns.lua`), so to be written:
 
 | Function | Use | Rule |
 |---|---|---|
@@ -271,21 +282,21 @@ Needed for a small GPT and missing (checked by name in `gradfuns.lua`):
 | `topk`, `sort`, `multinomial` | sampling | no gradient; declare as static so they accept Variables |
 | `lgamma`, `digamma`, `expm1`, `take`, `put`, `scatterAdd` | added to torch in phases 2 and 8 | a few lines each; not needed for GPT |
 
-Each new rule gets a numerical check with the existing `gradcheck`.
+Every rule, copied or new, gets a numerical check.
 
 ## How this maps to PyTorch
 
 | PyTorch | Here |
 |---|---|
-| `torch.tensor(data, requires_grad=True)` | `ag.variable(torch.Tensor(data), {requiresGrad = true})` |
+| `torch.tensor(data, requires_grad=True)` | `ad.variable(torch.Tensor(data), {requiresGrad = true})` |
 | `x.grad`, `x.data`, `x.requires_grad` | `x.grad`, `x.data`, `x.requiresGrad` |
 | `loss.backward()` | `loss:backward()` |
-| `x.detach()`, `with torch.no_grad():` | `x:detach()`, `ag.noGrad(function() ... end)` |
+| `x.detach()`, `with torch.no_grad():` | `x:detach()`, `ad.noGrad(function() ... end)` |
 | `x @ y`, `x.transpose(1, 2)` | `x * y` or `x:bmm(y)`, `x:transpose(2, 3)` (dimensions from 1) |
 | `x.masked_fill(mask, v)` | `x:maskedFill(mask, v)` |
-| `nn.Module`, `nn.Linear`, `nn.Embedding`, `nn.LayerNorm` | `ag.nn.Module`, `ag.nn.Linear`, `ag.nn.Embedding`, `ag.nn.LayerNorm` |
+| `nn.Module`, `nn.Linear`, `nn.Embedding`, `nn.LayerNorm` | `ad.nn.Module`, `ad.nn.Linear`, `ad.nn.Embedding`, `ad.nn.LayerNorm` |
 | `F.softmax(x, dim=-1)` | `F.softmax(x, x:dim())`; negative dimensions are accepted as a convenience |
-| `torch.optim.AdamW(model.parameters(), lr=...)` | `ag.optim.AdamW(model:parameters(), {lr = ...})` |
+| `torch.optim.AdamW(model.parameters(), lr=...)` | `ad.optim.AdamW(model:parameters(), {lr = ...})` |
 | `model.state_dict()`, `torch.save` | `model:stateDict()`, `torch.save` |
 
 Not provided: second derivatives, hooks, `torch.compile`, mixed precision, data loaders, loading
@@ -293,31 +304,42 @@ PyTorch checkpoint files, distributed training.
 
 ## Where the code goes
 
-In `ravi-torch7-autograd`, as new files next to the existing ones, so one `require` away and with no
-new package to install:
+| Part | Repository |
+|---|---|
+| The package: `Variable`, engine, rules, `nn`, `functional`, `optim`, tests | `ravi-torch7-autodiff` (new; to be a Suravi submodule) |
+| The nanoGPT-style example, beside a hand-written `nn` version | `ravi-torch7-demos` |
+| Tutorial page and mapping table | Suravi `Documentation/` |
+| Nothing | `ravi-torch7-autograd` |
 
 ```
-src/variable/init.lua        ag table, noGrad, class helper
-src/variable/Variable.lua    the class and its metatable, dispatch
-src/variable/engine.lua      backward
-src/variable/functional.lua  F
-src/variable/nn.lua          Module and the layers, wrap()
-src/variable/optim.lua       SGD, Adam, AdamW
-src/overload.lua             one accessor added
-src/gradfuns.lua             new rules
-test/test_variable.lua       tests
-examples/gpt-char.lua        the nanoGPT-style example
+ravi-torch7-autodiff/
+  init.lua          the autodiff table, noGrad, class helper, installGlobal
+  Variable.lua      the class, its metatable and the dispatch
+  engine.lua        backward
+  rules.lua         gradient rules (from autograd's gradfuns.lua, Apache 2.0, modified)
+  util.lua          helpers for the rules (from autograd's util.lua, modified)
+  gradcheck.lua     numerical check (from autograd, modified)
+  functional.lua    F
+  nn.lua            Module and the layers, wrap()
+  optim.lua         SGD, Adam, AdamW
+  test/test.lua     tests, run with autodiff.test()
+  CMakeLists.txt    as the other Torch packages
+  NOTICE            which files come from torch-autograd, with its copyright line
 ```
 
-Loaded with `require 'autograd.variable'`. The existing `require 'autograd'` and its `grad` function
-do not change.
+Work is done on a branch `ravi-distro`, as in the other repositories. Loaded with `require 'autodiff'`;
+it needs `torch`, and `nn` only for `ad.nn.wrap`.
+
+The names `autograd` and `autodiff` are close. The documentation has to say plainly that `autograd` is
+the older functional interface and `autodiff` the PyTorch-like one.
 
 ## Testing
 
-* **Each rule and each `F` function**: numerical gradient against `backward`, using `gradcheck`.
-* **Against the functional API**: for a set of functions, `grad(f)` and the Variable form must give
-  the same gradients to rounding. This ties the new engine to the one the existing test suite covers.
-* **Against `nn`**: `ag.nn.Linear`, `LayerNorm`, `Embedding` and `crossEntropy` against the Torch7
+* **Each rule and each `F` function**: numerical gradient against `backward`.
+* **Against autograd**, while both are installed: for a set of functions, autograd's `grad(f)` and the
+  Variable form must give the same gradients to rounding. This shows that nothing was lost in copying
+  the rules. The test skips itself when `autograd` is not installed, so it is not a dependency.
+* **Against `nn`**: `ad.nn.Linear`, `LayerNorm`, `Embedding` and `crossEntropy` against the Torch7
   `nn` modules with the same weights: same output and same gradients.
 * **Engine behaviour**: gradients accumulate over two `backward` calls; `zeroGrad`; a value used
   twice; a graph freed after `backward` (weak table and a collection); `retainGraph`; `noGrad`;
@@ -336,7 +358,7 @@ a loop over single elements. Ravi's JIT does not help much here, since the cost 
 work, not arithmetic.
 
 The first measurement to make after step 2 below: one training step of a two-layer model written
-three ways (`nn` modules, functional `grad` in direct mode, Variables). If Variables are within about
+three ways (`nn` modules, autograd's `grad` in direct mode, Variables). If Variables are within about
 20% of direct mode the design holds.
 
 Intermediate tensors are allocated on each forward pass, as in direct mode. `nn` modules reuse their
@@ -346,24 +368,30 @@ buffers, so `nn` will stay the fastest of the three.
 
 | Step | Content | Size |
 |---|---|---|
-| 1 | Accessor in `overload.lua`; `Variable`, dispatch (option B), engine; tests against the functional API | small - medium |
+| 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium |
 | 2 | `noGrad`, `detach`, in-place rules, broadcasting for the binary operations; speed measurement | small |
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium |
-| 5 | The character-level GPT example with its data preparation, added to `run_torch_examples.lua` | small - medium |
-| 6 | Documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
+| 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
+| 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
 
 Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner needs.
 
+## Decided
+
+* The package is called `autodiff`, in its own repository `ravi-torch7-autodiff`.
+* It copies what it needs from `autograd` and does not depend on it. `autograd` stays in Suravi unchanged.
+* The infrastructure does not go into the demos; the GPT example does.
+
 ## Open questions for the repository owner
 
-1. **Option A or B** for free functions (section 3). The note recommends B with A as an opt-in.
+1. **Global `torch` functions** (section 3): the note keeps the `torch` table untouched and offers
+   `ad.installGlobal()` as an opt-in. Is that right, or should Variables work with `torch.sum(x)` out of
+   the box?
 2. **Names**: camelCase as in Torch7 (`zeroGrad`, `requiresGrad`, `crossEntropy`), or PyTorch's own
    snake_case (`zero_grad`) so that code can be copied with fewer edits? The note assumes camelCase.
    Both could be offered through aliases, at the price of two ways to write everything.
 3. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
    and ask for explicit `expand`? The note assumes it is included.
 4. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
-   (`-1` for the last) be accepted? The note assumes yes, in the new layer only.
-5. **Where the GPT example lives**: in `ravi-torch7-autograd/examples`, or in `ravi-torch7-demos` beside
-   the other examples and the planned hand-written `nn` version.
+   (`-1` for the last) be accepted? The note assumes yes, in the new package only.

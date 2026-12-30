@@ -195,7 +195,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 8 (in progress) | CUDA backend: `cutorch` and `cunn` with THC and THCUNN from PyTorch v0.4.0. Compiles for Lua 5.5 and Ravi; the test on a GPU is still to do (see the phase 8 details) | large |
 | 9 (done) | Add the `graph` and `nngraph` packages: port both to Ravi and Lua 5.5, add to Suravi (see the phase 9 details) | small |
 | 10 (planned) | Apply to `cutorch` and `cunn` the CUDA fixes of v0.4.1 and v1.0.0 listed under "CUDA fixes in PyTorch v0.4.1 and v1.0.0", after the first GPU test has passed | medium |
-| 11 (design) | A new package `autodiff` (repository `ravi-torch7-autodiff`) with a PyTorch-like interface (tensors with `backward()`, modules, optimizers), and a character-level GPT example in the demos, so that small GPTs can be learned and written in Lua. Gradient rules copied from `autograd`, no dependency on it. Design note: [autodiff-design.md](autodiff-design.md); not started, four questions open for the repository owner | medium |
+| 11 (design) | A new package `autodiff` (repository `ravi-torch7-autodiff`) with a PyTorch-like interface (tensors with `backward()`, modules, optimizers), and a character-level GPT example in the demos, so that small GPTs can be learned and written in Lua. Gradient rules copied from `autograd`, no dependency on it. Design note: [autodiff-design.md](autodiff-design.md); not started, three questions open for the repository owner | medium |
 
 Rules for the port:
 

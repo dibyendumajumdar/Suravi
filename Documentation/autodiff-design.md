@@ -382,16 +382,14 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * The package is called `autodiff`, in its own repository `ravi-torch7-autodiff`.
 * It copies what it needs from `autograd` and does not depend on it. `autograd` stays in Suravi unchanged.
 * The infrastructure does not go into the demos; the GPT example does.
+* Names are camelCase (`zeroGrad`, `requiresGrad`, `crossEntropy`), as everywhere in Torch7. No snake_case aliases.
 
 ## Open questions for the repository owner
 
 1. **Global `torch` functions** (section 3): the note keeps the `torch` table untouched and offers
    `ad.installGlobal()` as an opt-in. Is that right, or should Variables work with `torch.sum(x)` out of
    the box?
-2. **Names**: camelCase as in Torch7 (`zeroGrad`, `requiresGrad`, `crossEntropy`), or PyTorch's own
-   snake_case (`zero_grad`) so that code can be copied with fewer edits? The note assumes camelCase.
-   Both could be offered through aliases, at the price of two ways to write everything.
-3. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
+2. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
    and ask for explicit `expand`? The note assumes it is included.
-4. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
+3. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
    (`-1` for the last) be accepted? The note assumes yes, in the new package only.

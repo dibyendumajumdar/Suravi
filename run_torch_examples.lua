@@ -36,6 +36,8 @@ local tutorials, demos = 'ravi-torch7-tutorials', 'ravi-torch7-demos'
 -- or, without a range, the pattern must be found.
 local function accuracy(min) return {'global correct: ([%d.]+)%%', min, 100} end
 
+-- 'needs' is a package without which the example is skipped; 'env' sets an environment
+-- variable for it (few threads for a model with small tensors).
 -- 'dataset' is the dataset used; 'real' and 'realepochs' replace the check and the epochs
 -- when it is the real one. The marks are low, as only a small part of it is used.
 local examples = {
@@ -67,10 +69,14 @@ local examples = {
    {'cifar-linear', demos, 'train-on-cifar', 'train-on-cifar.lua -save results/linear -model linear', accuracy(80), 2, dataset = 'cifar', real = accuracy(15)},
    {'housenumbers', demos, 'train-on-housenumbers', 'train-on-housenumbers.lua -save results -learningRate 0.01', accuracy(80), 2, dataset = 'housenumbers', real = accuracy(50), realepochs = 1},
    {'faces', demos, 'train-face-detector', 'run.lua --save results --learningRate 0.05', accuracy(90), 4, '--epochs'},
+   {'char-gpt', demos, 'char-gpt', 'train.lua -sample 0', {'final validation loss: ([%d.]+)', 0, 1.0}, needs = 'autodiff', env = 'OMP_NUM_THREADS=4'},
 }
 
-local function run(folder, script)
-   local command = (windows and 'cd /d "' or 'cd "') .. folder .. '" && "' .. interpreter .. '" ' .. script .. ' 2>&1'
+-- 'env' is NAME=value, set for the command only
+local function run(folder, script, env)
+   local set = ''
+   if env then set = windows and ('set ' .. env .. '&& ') or (env .. ' ') end
+   local command = (windows and 'cd /d "' or 'cd "') .. folder .. '" && ' .. set .. '"' .. interpreter .. '" ' .. script .. ' 2>&1'
    local pipe = assert(io.popen(command))
    local output = pipe:read('a'):gsub('\r', '\n')
    local ok, _, code = pipe:close()
@@ -223,6 +229,9 @@ for _, example in ipairs(examples) do
    elseif example.picture and not pictures then
       count = count + 1
       print(string.format('%-6s %-26s       needs JPEG or PNG support in the image package', 'skip', name))
+   elseif example.needs and not package.searchpath(example.needs, package.path) then
+      count = count + 1
+      print(string.format('%-6s %-26s       needs the package %s', 'skip', name, example.needs))
    else
       count = count + 1
       if datafolder then
@@ -232,7 +241,7 @@ for _, example in ipairs(examples) do
       local up = ('../'):rep(select(2, folder:gsub('/', '')) + 1)
       if epochs then script = script .. ' ' .. (option or '-epochs') .. ' ' .. epochs end
       local start = os.time()
-      local ok, code, output = run(top .. repo .. '/' .. folder, up .. 'suravi/run.lua --jit=' .. mode .. ' ' .. script)
+      local ok, code, output = run(top .. repo .. '/' .. folder, up .. 'suravi/run.lua --jit=' .. mode .. ' ' .. script, example.env)
       local passed, result = check(output, test)
       if not ok then passed, result = false, 'exit code ' .. tostring(code) end
       print(string.format('%-6s %-26s %3ds  %s', passed and 'ok' or 'FAILED', name, os.time() - start, result))

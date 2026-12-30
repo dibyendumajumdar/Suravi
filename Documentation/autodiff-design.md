@@ -376,7 +376,7 @@ buffers, so `nn` will stay the fastest of the three.
 | 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small, **done** |
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small, **done** |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium, **done** |
-| 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
+| 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium, **done** |
 | 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
 
 Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner needs.
@@ -392,7 +392,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. Steps 1 to 4 are done (see below); the next step is step 5.
+No questions are open. Steps 1 to 5 are done (see below); the next step is step 6.
 
 ## Progress
 
@@ -642,3 +642,59 @@ of the test, not errors of the code.
 Not done: convolution, pooling and batch normalisation layers of autodiff's own (`nn.wrap` covers
 them); learning rate schedulers (set `lr` with `optimizer:setLr`); the speed of a whole model has
 not been measured again since step 2.
+
+### Step 5 (30 Dec 2026): the character-level GPT example
+
+In `ravi-torch7-demos`, branch `ravi-distro`, folder `char-gpt`:
+
+| File | Content |
+|---|---|
+| `gpt.lua` | `CausalSelfAttention` (several heads, folded into the batch so that `bmm` can be used; causal mask with `maskedFill` and `-inf`), `MLP`, `Block` (layer normalisation before each part, residual sums), `GPT` (character and position embeddings, the blocks, final normalisation, output layer sharing its matrix with the character embedding), `generate` (temperature and top-k sampling), `decayGroups`. |
+| `text.lua` | Reads a text file, numbers its bytes, splits 90/10 into training and validation, cuts random batches, converts back. Without a file it makes a text of about 75,000 characters of simple sentences from a small set of words, the same on every run (its own `torch.Generator`). |
+| `train.lua` | Options, model, `AdamW` with weight decay on the matrices only, learning rate with linear warm-up and cosine decay, gradient clipping, loss estimates on both parts, a sample at the end, saving. |
+| `sample.lua` | Loads a saved model and writes text. |
+| `README.md` | How to run it and what to look at in the code. |
+
+The made-up text is there because the example must run without a download: the runner cannot
+depend on one, and no text was fetched for this work. With `-data <file>` any plain text is used.
+
+Results with the default sizes (2 blocks, 2 heads, vectors of 64, context 32, batch 16; 104,128
+parameters), identical to four decimals on Debian and Windows, Lua 5.5, Ravi and Ravi JIT, and with
+`-float`:
+
+| Step | Training loss | Validation loss |
+|---|---|---|
+| 0 | 3.4362 | 3.4336 (random guess among 31 characters: 3.4340) |
+| 100 | 1.5736 | 1.6011 |
+| 300 | 0.5159 | 0.5228 |
+| 1500 | 0.3291 | 0.3342 |
+
+After 1500 steps (under a minute) the sample is correct sentences in the style of the text. Time for a
+step: 31 ms on Debian with 4 threads, 24 ms with `-float`, 64 to 70 ms on Windows.
+
+The gradient of the whole model (2 blocks, 2 heads, all 28 parameters, 1856 numbers) was checked
+against numerical differences with `ad.gradcheck`: largest difference 7e-10. Saving with `-save`
+and writing with `sample.lua` were run on both systems. A model of realistic size on a real text
+has not been trained.
+
+`run_torch_examples.lua` in Suravi has the new entry `char-gpt`: the default run without a sample,
+passed if the final validation loss is below 1.0. Two things were added to the runner for it: an
+example can name a package it needs and is skipped when that is not installed (until step 6
+`autodiff` is not part of the Suravi build), and an example can set an environment variable. The
+entry passes on Debian and Windows with Lua 5.5 and Ravi JIT, in 13 to 23 seconds, and is skipped
+with an install that has no `autodiff`. The other examples were not rerun.
+
+**Finding: threads.** Run through the runner the example first took 739 seconds, against 10 when run
+directly. The test machine has 16 cores, and with 16 threads a step takes 1.4 seconds instead of 31
+ms: the tensors are too small to share out. Two thread pools are involved, OpenMP in TH and
+OpenBLAS. `torch.setnumthreads` reaches only the first (`THSetNumThreads` in `ravi-torch7` calls
+`omp_set_num_threads`, and the MKL function when built with MKL, but not
+`openblas_set_num_threads`). What was done: `train.lua` limits Torch to 4 threads (`-threads`), the
+runner sets `OMP_NUM_THREADS=4` for this example, which both pools obey, and the example's README
+says to do the same. What was not done: making `torch.setnumthreads` also set the OpenBLAS thread
+count in `ravi-torch7`. That would remove the need for the environment variable, here and for
+any other model with small tensors.
+
+Two small changes outside the example: `ad.noGrad` now keeps the traceback of an error raised inside
+it (an error in `generate` or in the loss estimate pointed at `noGrad` itself); and
+`view` after `chunk` needs `contiguous()`, as after `transpose`, which the example's README notes.

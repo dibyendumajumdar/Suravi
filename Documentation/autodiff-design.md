@@ -383,13 +383,12 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * It copies what it needs from `autograd` and does not depend on it. `autograd` stays in Suravi unchanged.
 * The infrastructure does not go into the demos; the GPT example does.
 * Names are camelCase (`zeroGrad`, `requiresGrad`, `crossEntropy`), as everywhere in Torch7. No snake_case aliases.
+* The global `torch` table is not touched; `torch.sum(x)` on a Variable is an error that points to `x:sum()` and
+  `ad.torch.sum(x)`. `ad.installGlobal()` is the opt-in for the other behaviour (section 3).
 
 ## Open questions for the repository owner
 
-1. **Global `torch` functions** (section 3): the note keeps the `torch` table untouched and offers
-   `ad.installGlobal()` as an opt-in. Is that right, or should Variables work with `torch.sum(x)` out of
-   the box?
-2. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
+1. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
    and ask for explicit `expand`? The note assumes it is included.
-3. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
+2. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
    (`-1` for the last) be accepted? The note assumes yes, in the new package only.

@@ -35,6 +35,8 @@ Library | Description | Status
 [Torch7-NN](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#neural-network-package) | This package provides an easy and modular way to build and train simple or complex neural networks using Torch | Included
 [Torch7-Optim](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#optimization-package) | This package contains a number of optimization routines for  Torch | Included
 [Torch7-Image](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#image-package) | This package has functions to transform images, and to load and save them | Included
+[Torch7-RNN](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#recurrent-neural-network-package) | Recurrent neural networks for the nn package: RNN, LSTM, GRU and bidirectional forms | Included
+[Torchx](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#torch-extensions-package) | A few extensions to torch and paths; needed by the RNN package | Included
 
 
 # Downloads

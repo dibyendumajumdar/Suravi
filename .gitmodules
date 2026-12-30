@@ -93,3 +93,11 @@
 	path = ravi-torch7-image
 	url = https://github.com/dibyendumajumdar/ravi-torch7-image.git
 	branch = ravi-distro
+[submodule "ravi-torchx"]
+	path = ravi-torchx
+	url = https://github.com/dibyendumajumdar/ravi-torchx.git
+	branch = ravi-distro
+[submodule "ravi-torch7-rnn"]
+	path = ravi-torch7-rnn
+	url = https://github.com/dibyendumajumdar/ravi-torch7-rnn.git
+	branch = ravi-distro

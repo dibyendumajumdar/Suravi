@@ -64,6 +64,14 @@ cd ravi-torch7-image
 $lua -limage -e "image.test()"
 cd -
 
+cd ravi-torchx
+$lua -e "require 'torchx' torchx.test()"
+cd -
+
+cd ravi-torch7-rnn
+$lua -e "require 'rnn' rnn.test()"
+cd -
+
 cd ravi-lpeglabel
 $lua test.lua
 $lua testlabel.lua

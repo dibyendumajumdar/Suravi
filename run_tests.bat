@@ -48,6 +48,14 @@ cd ravi-torch7-image
 ravi -limage -e "image.test()"
 cd ..
 
+cd ravi-torchx
+ravi -e "require 'torchx' torchx.test()"
+cd ..
+
+cd ravi-torch7-rnn
+ravi -e "require 'rnn' rnn.test()"
+cd ..
+
 cd ravi-lpeglabel
 ravi test.lua
 ravi testlabel.lua

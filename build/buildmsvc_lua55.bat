@@ -118,6 +118,26 @@ cmake --build . --config Release --target INSTALL
 if %errorlevel% neq 0 exit /b %errorlevel%
 cd ..\..
 
+cd ravi-torchx
+rmdir build /s /q
+mkdir build
+cd build
+cmake -DCMAKE_INSTALL_PREFIX=c:/Software/lua55 ..
+if %errorlevel% neq 0 exit /b %errorlevel%
+cmake --build . --config Release --target INSTALL
+if %errorlevel% neq 0 exit /b %errorlevel%
+cd ..\..
+
+cd ravi-torch7-rnn
+rmdir build /s /q
+mkdir build
+cd build
+cmake -DCMAKE_INSTALL_PREFIX=c:/Software/lua55 ..
+if %errorlevel% neq 0 exit /b %errorlevel%
+cmake --build . --config Release --target INSTALL
+if %errorlevel% neq 0 exit /b %errorlevel%
+cd ..\..
+
 cd ravi-torch-cephes
 rmdir build /s /q
 mkdir build

@@ -115,3 +115,28 @@ This package has functions for processing images, which are tensors of size `nCh
 
 JPEG and PNG files, and the test images from `image.lena()` and `image.fabio()`, need the libraries `libjpeg` and `libpng`
 when Suravi is built. For Windows they are included in Suravi.
+
+<a name="rnn.dok"></a>
+# Recurrent neural network package
+
+The `rnn` package extends `nn` with recurrent networks: RNNs, LSTMs, GRUs and their bidirectional forms.
+Load it with `require 'rnn'`; its modules are added to the `nn` table.
+
+ * [Recurrent modules](t7rnnrecurrent.md) consider successive calls to `forward` as different time-steps in a sequence;
+ * [Sequencer modules](t7rnnsequencer.md) `forward` entire sequences through a decorated `AbstractRecurrent` instance;
+ * [Sequencer criterions](t7rnncriterion.md) handle `input` and `target` sequences;
+ * [Miscellaneous modules and criterions](t7rnnmiscellaneous.md) for things like noise contrastive estimation (NCE) and zero-masking;
+ * [Reinforce modules and criterions](t7rnnreinforce.md) implement the REINFORCE learning rule.
+
+These documents are the originals. What they say about CUDA (`cutorch`, `cunn`, `:cuda()`) and about the
+`dataload`, `nnx` and `nngraph` packages does not apply, as those are not part of Suravi. The
+[examples](https://github.com/dibyendumajumdar/ravi-torch7-rnn/tree/ravi-distro/examples) listed there
+as simple training scripts run as they are; the advanced ones need `dataload`.
+
+<a name="torchx.dok"></a>
+# Torch extensions package
+
+[torchx](t7torchx.md) has a few extensions to `torch` and `paths`, such as `torch.concat`, `torch.find`,
+`torch.group`, `torch.md5`, `torch.AliasMultinomial` and `paths.indexdir`. The `rnn` package needs it.
+`paths.indexdir` is written in plain Lua here and also works on Windows; `torch.MultiCudaTensor` needs
+CUDA and cannot be used.

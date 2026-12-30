@@ -189,7 +189,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 4 (done) | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
 | 5 (done) | New Lua modules from section 6, in order of usefulness; what was left out and why is in the phase 5 details | open ended |
 | 6 | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand | open ended |
-| 7 | Add the `rnn` package and `torchx` (see "Next: the rnn package") | medium |
+| 7 (done) | Add the `rnn` package and `torchx`: port both to Ravi and Lua 5.5, add to Suravi (see the phase 7 details) | medium |
 
 Rules for the port:
 
@@ -252,6 +252,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 3 | Level 3 run with `ravi-torch7-nn` `e27a19a`: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). Results equal the `1.0-Beta9` baseline with nn at 227 tests, 0 failures on all four. One real data example (`cifar-linear`) was reported as failed on Windows with Ravi; it is a fault of the example runner that the baseline has too (see "Known issues of the test tools") | - |
 | 30 Dec 2026 | 4 | Behaviour fixes from reading `torch/legacy/nn` and `legacy/optim` against the Lua (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 230 tests), optim test scripts give the baseline numbers | `ravi-torch7-nn` `2b867f8`, `ravi-torch7-optim` `93f5f03` |
 | 30 Dec 2026 | 5 | New Lua modules from `torch.nn` and `torch.optim` (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 239 tests; image 41; autograd baseline; 28 examples; optim `test_lr_scheduler.lua` 9 tests), Windows Lua 5.5 and Ravi (nn 239; optim tests). Suravi's `ravi-torch7-nn` and `ravi-torch7-optim` pointers moved; `run_tests` scripts now run the optim scheduler test | `ravi-torch7-nn` `a83d96e`, `ravi-torch7-optim` `93f5f03`; Suravi: pointers at these |
+| 30 Dec 2026 | 7 | `rnn` and `torchx` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (torchx 10 tests, rnn 89 tests three times each, nine rnn examples); Windows Lua 5.5, Ravi and Ravi JIT (torchx 10, rnn 89); then a level 3 run, see the phase 7 details | `ravi-torchx` `8e37433`, `ravi-torch7-rnn` `9dc3e88` (both branch `ravi-distro`), Suravi |
 
 ### Phase 3a details
 
@@ -453,18 +454,106 @@ New nn tests: `SELU`, `AlphaDropout`, `GroupNormalization`, `InstanceNormalizati
 `BCEWithLogitsCriterion`, `PoissonNLLCriterion`, `TripletMarginCriterion`, `WeightInit`.
 New optim test file: `test/test_lr_scheduler.lua` (9 tests, uses `torch.Tester`), now run by Suravi's `run_tests` scripts.
 
-### Next: the rnn package
+### Phase 7 details
 
-Recurrent layers are the main thing still missing. PyTorch builds them on its autograd, so they cannot be
-ported like the other layers. The plan is to add the Torch `rnn` package instead:
+Recurrent layers were the main thing still missing. PyTorch builds them on its autograd, so they cannot be
+ported like the other layers. Instead the Torch `rnn` package was added, with `torchx`, which it needs.
 
-* `C:\github\ravi-torch7-rnn` is a fork of `torch/rnn` (the later version, with the C-backed `StepLSTM`,
-  `StepGRU` and `VariableLength`). It needs `torch`, `nn`, `moses` and `torchx`.
-* `C:\github\ravi-torchx` is a fork of `nicholas-leonard/torchx` (all Lua; needs `torch`, `paths`, `sys`).
-  `rnn` uses `torch.AliasMultinomial` from it (in `NCEModule`) and `torch.MultiCudaTensor` (GPU only).
-* Work to do: port both to Ravi and Lua 5.5 as was done for `image`, add them to Suravi as submodules with
-  build script entries, run their tests in `run_tests`, add their docs to `Documentation/`.
-  Nothing has been changed in either repository yet.
+Repositories (work is done in the parallel checkouts, branch `ravi-distro` in both; `master` is the
+unchanged upstream):
+
+* `C:\github\ravi-torchx`: fork of `nicholas-leonard/torchx`. All Lua. Needs `torch`, `paths`, `sys`.
+* `C:\github\ravi-torch7-rnn`: fork of `torch/rnn` (the later version, with the C library `librnn` for
+  `StepLSTM`, `StepGRU` and `VariableLength`). Needs `torch`, `nn`, `torchx`, `moses`.
+
+**torchx: what was changed**
+
+* `CMakeLists.txt`: CMake 3.12, includes `TorchConfig.cmake` from the install prefix like `optim`.
+* `init.lua`: `ffi = require 'ffi'` stopped the package loading. The library is now optional (it is still
+  set as the global `ffi` when it exists).
+* `indexdir.lua`: `paths.indexdir` used `ffi.copy` / `ffi.string` and ran the `find`, `wc` and `cut`
+  commands. Rewritten in plain Lua with `paths.files` and `paths.dirp`; the paths are copied into the
+  `CharTensor` through a `CharStorage`. Same result object (`tensor`, `cachefile`, `filename(i)`, `size()`).
+  Differences: works on Windows; files come directory by directory in sorted order; the cache file goes
+  to the folder of `os.tmpname()`, or `TEMP` / `TMP` when that gives no folder. Extensions and the ignore
+  pattern are matched without regard to case, as `find -iname` did.
+* `md5.lua`: with neither `bit` nor `bit32` it fell back to bit operations done with tables and
+  `math.mod`, which does not exist. It now uses the integer bit operators (compiled from a string so the
+  file still loads in Lua 5.1) and masks results to 32 bits.
+* `concat.lua`: `unpack or table.unpack`. `AliasMultinomial:draw` set the globals `J` and `q`; now locals.
+* `test/test.lua`: new tests `md5` (the RFC 1321 values), `indexdir`, `Queue`; `torch.TestSuite`; the
+  `AliasMultinomial` tolerance is 0.003 (the old 0.001 is only two standard deviations of the frequencies
+  it compares). `MultiCudaTensor` skips itself without `cutorch`. 10 tests.
+* Not changed: `MultiCudaTensor.lua` (CUDA only), `dkjson.lua`.
+
+**rnn: what was changed**
+
+* `CMakeLists.txt`: CMake 3.12; the CUDA part is removed (CPU only); the GCC-only flags
+  (`-pedantic -Werror -Wextra`) are replaced by `-std=c99 -D_GNU_SOURCE -Wall` when the compiler is not
+  MSVC; OpenMP as in `image`; links `luaT`, `TH` and `LUALIB`.
+* `src/generic/c/VariableLength.c`: two variable length arrays, which the Microsoft compiler does not
+  have, are now Lua userdata (so nothing leaks when an error is raised).
+* `init.lua`: `librnn` was loaded inside two `pcall`s, which hid a failed load until a module was used.
+  It is now a plain `require 'librnn'`.
+* `Module.lua`: `sharedClone` identified shared storages by `storage():data()`, a LuaJIT `ffi` pointer.
+  It now uses `torch.pointer(storage)`, which is the same for all tensors that share a storage. This was
+  the cause of 29 of the first 38 test errors. `math.pow` is replaced by `^`.
+* `VRClassReward.lua`, `BinaryClassReward.lua`: the baseline is `batchSize x 1` and the reward
+  `batchSize`; `MSECriterion` requires equal shapes since phase 3a, so the reward is viewed as the
+  baseline. The two tests that call `MSECriterion` themselves were changed in the same way.
+* `test/test.lua`: `SpatialGlimpse` and `SpatialGlimpseRect` each declared about 140 local variables.
+  Ravi allows fewer registers in a function than Lua and refused to load the file ("function or
+  expression needs too many registers"). Repeated `local x = ...` declarations of the same name in these
+  two tests are now assignments. `get_rougeS` needs `string.split`, which comes from `xlua`.
+* Tests: 89. Parts that need `nnx`, `nngraph` or `cunn` skip themselves (`SpatialGlimpse` needs `nnx`,
+  so those two tests do nothing here).
+* Examples (`examples/`): the nine "simple training scripts" run unchanged on Lua 5.5, Ravi and Ravi JIT
+  (five of them loop until stopped). The five "advanced" ones need the `dataload` package, which is not
+  in Suravi, and were not tried.
+
+**Suravi: what was added**
+
+* Submodules `ravi-torchx` and `ravi-torch7-rnn` (`.gitmodules`, `branch = ravi-distro`).
+* Build: both names added after `ravi-torch7-image` in `build/linux_build.sh`, `centos_build.sh` and
+  `osx_build.sh`; a block for each after the image block in `build/buildmsvc_lua55.bat`,
+  `buildmsvc_ravi_nojit_release.bat` and `buildmsvc_ravi_debug.bat`. `build/package_win64.ps1` needs no change: it copies
+  the `LICENSE*` files of every `ravi*` folder, which both have.
+* Tests: `run_tests.sh`, `run_tests.bat`, `run_tests_lua55.bat` run
+  `require 'torchx' torchx.test()` and `require 'rnn' rnn.test()` after the image test.
+* Docs: `Documentation/t7rnnrecurrent.md`, `t7rnnsequencer.md`, `t7rnncriterion.md`,
+  `t7rnnmiscellaneous.md`, `t7rnnreinforce.md` are copies of `ravi-torch7-rnn/doc/*.md` with the links
+  between them renamed, example links pointing at the repository, and the four images copied to
+  `Documentation/image/rnn_*.png`. `t7torchx.md` is the torchx README. Both are in the index
+  `Documentation/README.md` and in the table of the main `README.md`.
+* The code blocks in the rnn and torchx documents were not checked: most are signatures, console
+  transcripts or fragments that do not run alone. What these documents say about CUDA, `dataload`, `nnx`
+  and `nngraph` does not apply here; the index says so.
+
+**Level 3 run with the two packages** (full Suravi build from scratch and the complete test script):
+
+| | Debian Lua 5.5 | Debian Ravi | Windows Lua 5.5 | Windows Ravi |
+| --- | --- | --- | --- | --- |
+| build, test script | rc 0, rc 0 | rc 0, rc 0 | rc 0, rc 0 | rc 0, rc 0 |
+| `torchx` (10 tests) | pass | pass | pass | pass |
+| `rnn` (89 tests) | pass | pass | pass | pass |
+| `torch` (192), `nn` (239), `image` (41), optim `test_lr_scheduler` (9) | pass | pass | pass | pass |
+| `autograd` (71) | 1 known error, and the flaky `Optimized_LessThan` failed | 1 known error | 1 known error | 1 known error |
+| `test_qr` (37) | pass | pass | 4 known failures | 4 known failures |
+| cjson | 10/105 known | 10/105 known | 14/105 known | 14/105 known |
+| Penlight | pass | pass | 2 known (`test-app`, `test-dir`) | 2 known |
+| synthetic examples | 28/28 | 28/28 (JIT auto) | 28/28 | 28/28 (JIT auto) |
+| real data examples | 15/15 | 15/15 (JIT auto) | 15/15 | 15/15 (JIT auto) |
+
+Everything that was at baseline before is still at baseline. The `luv` tests are left out of these runs,
+as in the earlier level 3 runs.
+
+How to repeat the package tests:
+
+```
+lua -e "require 'torchx' torchx.test()"
+lua -e "require 'rnn' rnn.test()"
+ravi -e "ravi.auto(true,1) require 'rnn' rnn.test()"
+```
 
 ## Known issues of the test tools
 

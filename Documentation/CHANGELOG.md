@@ -43,6 +43,16 @@ The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
   error when both `weightDecay` and `weightDecays` are given; `optim.lbfgs` no longer writes a global variable.
 * `run_tests` scripts run the new optim test `test_lr_scheduler.lua`.
 
+### New packages: rnn and torchx
+
+* `ravi-torch7-rnn` is the Torch `rnn` package (recurrent networks: RNN, LSTM, GRU, sequencers, REINFORCE),
+  ported to Ravi and Lua 5.5. The build is for the CPU only. Documentation is in
+  [the documentation index](README.md#rnn.dok).
+* `ravi-torchx` is the `torchx` package, which `rnn` needs. It no longer needs the LuaJIT `ffi` library;
+  `paths.indexdir` is written in plain Lua and also works on Windows. See [t7torchx.md](t7torchx.md).
+* Both are built by the build scripts and their tests are run by the `run_tests` scripts (torchx 10 tests,
+  rnn 89 tests).
+
 ## December 2026
 
 The aim of this work was to test the Suravi libraries with Ravi, both interpreted and JIT

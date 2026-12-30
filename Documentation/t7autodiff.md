@@ -94,7 +94,7 @@ print(x.grad)                     -- 2, 4, 6
 | `x:item()` | The number in a Variable with one element. |
 | `ad.noGrad(fn, ...)` | Runs `fn` without recording operations. |
 | `ad.installGlobal()`, `ad.uninstallGlobal()` | Make the functions of the global `torch` table accept Variables (`torch.sum(x)`), and undo it. See below. |
-| `ad.gradcheck(f, {tensors} [, opt])` | Compares the gradients of `f` with numerical ones; returns `ok, maxError`. |
+| `ad.gradcheck(f, {tensors} [, opt])` | Compares the gradients of `f` with numerical ones; returns `ok, maxError`. A non-finite analytical gradient, numerical gradient or comparison error returns `false, math.huge` regardless of tolerance. |
 
 Functions with a gradient rule (77): `abs add baddbmm bmm cat cdiv cinv clamp clone cmax cmin
 cmul contiguous cos cosh cpow csub cumsum div dot double erf erfc exp expand expandAs expm1
@@ -298,7 +298,7 @@ modules, with `autograd` in direct mode and with Variables. On the development m
 lua -e "require 'autodiff' autodiff.test()"
 ```
 
-runs 52 tests: every gradient rule against numerical differences, the engine, broadcasting, the
+runs 58 tests: every gradient rule against numerical differences, the engine, broadcasting, the
 modules and optimizers, and a comparison with `autograd` and `nn` where those are installed. The
 `run_tests` scripts of Suravi run it.
 

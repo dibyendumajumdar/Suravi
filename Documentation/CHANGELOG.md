@@ -70,6 +70,14 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
   source positions in double precision, so `DoubleTensor` results are no longer limited to float accuracy.
 * nn: `MSECriterion` adds up a `FloatTensor` loss in double precision.
 * optim: `lbfgs` returns the same three values when it stops at the starting point.
+* Fixed: `put` gave wrong results when the source shares storage with the destination (as in
+  `x:put(index, x)`); the source is now read as it was before the call.
+* nn fixed: `BCEWithLogitsCriterion` returned 0 instead of a small positive loss for a large positive input
+  with target 1.
+* nn fixed: `EmbeddingBag` accepted a first offset other than 1 and then added stale gradients; it is now
+  an error.
+* autograd fixed: `autograd.util.lt`, `le`, `gt`, `ge` and `eq` return a Lua boolean while a function is
+  being differentiated. They returned a table, which is always true, so the first branch was always taken.
 
 ### New package: autodiff
 
@@ -87,7 +95,10 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
 * It changes nothing outside itself unless `ad.installGlobal()` is called.
 * New example `char-gpt` in `ravi-torch7-demos`: a small GPT that learns to write text character by
   character. `run_torch_examples.lua` runs it.
-* It is built by the build scripts and its tests are run by the `run_tests` scripts (52 tests).
+* It is built by the build scripts and its tests are run by the `run_tests` scripts (58 tests).
+* Fixed after the first version: the gradient of `norm` with p between 1 and 2 was nan where an element
+  is zero; `ad.gradcheck` could pass when a gradient was nan or infinite, and left an input changed when
+  the function raised an error.
 * The Windows package script also copies `NOTICE` files into the `licenses` folder.
 
 ### New packages: graph and nngraph

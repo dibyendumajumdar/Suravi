@@ -168,8 +168,10 @@ tensors, and wrap the result in a Variable, with a `gradFn` if any argument requ
 recording is on. A method that has no rule raises an error that names the function, so a missing
 rule is seen at once and not as a wrong gradient.
 
-**The `torch` table itself is not touched by default.** `torch.sum(x)` on a Variable is an error
-whose message points to `x:sum()` or `ad.torch.sum(x)`. This keeps `autodiff` free of side effects,
+**The `torch` table itself is not touched by default.** `torch.sum(x)` on a Variable is an error.
+(As built: the message is Torch's own "invalid arguments: table", because a message of our own
+would need the very patching of the `torch` table that the default avoids. The README says what to
+write instead.) This keeps `autodiff` free of side effects,
 which matters in a distribution where `nn`, `rnn` and `image` share one `torch` table.
 
 **Opt-in: `ad.installGlobal()`** wraps the functions of the `torch` table so that they accept
@@ -239,8 +241,10 @@ layer does not. The rules are simple instead:
   for its nodes), and methods with no out-of-place meaning (`zero`, `fill`, `copy`, `resize`)
   raise an error unless called inside `ad.noGrad`.
 * `x.data` is the raw tensor. Code that changes it (optimizers, weight initialisation) is on its own.
-* `x[i] = v` on a tracked Variable is supported as autograd supports it (`__internal_set`
-  has a rule, which is copied), and is documented as slow.
+* `x[i] = v` on a tracked Variable is supported (the rule of autograd's `__internal_set` is copied),
+  and is documented as slow. As built it differs from autograd in two ways: the tensor is copied and
+  not changed in place, so results computed from the earlier value keep correct gradients; and on a
+  leaf that requires a gradient it is an error, as in PyTorch.
 
 ### 9. Shapes and broadcasting
 
@@ -369,7 +373,7 @@ buffers, so `nn` will stay the fastest of the three.
 | Step | Content | Size |
 |---|---|---|
 | 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium, **done** |
-| 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small |
+| 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small, **done** |
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium |
 | 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
@@ -388,7 +392,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. Step 1 is done (see below); the next step is step 2.
+No questions are open. Steps 1 and 2 are done (see below); the next step is step 3.
 
 ## Progress
 
@@ -449,3 +453,74 @@ Suravi - step 6.
 To build and test on another machine: build Suravi (or at least `ravi-torch7`), then in
 `ravi-torch7-autodiff`: `mkdir build && cd build && cmake -DCMAKE_INSTALL_PREFIX=<Suravi install> .. &&
 cmake --build . --target install`, and run `lua -e "require 'autodiff' autodiff.test()"`.
+
+### Step 2 (30 Dec 2026): broadcasting, negative dimensions, in-place rules, installGlobal, speed
+
+`ravi-torch7-autodiff` branch `ravi-distro`. What was added, by file:
+
+| File | Change |
+|---|---|
+| `util.lua` | `broadcast(a, b)`: brings two tensors to a common shape by the NumPy rule and returns views with stride 0 in the stretched dimensions (what `expand` does, but it also adds dimensions in front); an error that names both sizes if they do not fit. `elemwiseMul`, `elemwiseDiv`, `elemwisePow` and `setNotEqual` use it. |
+| `rules.lua` | A rule may carry `fn` (the function to call in place of `torch[name]`) and `prepare(values, n)` (normalises the arguments before the call and before they are recorded). Broadcasting `fn` for the operators `+ - / ^` and for `add csub sub cmul cdiv cpow pow cmax cmin` and the comparisons. New rules: `csub`, `sub`, `neg`, `add(x, number, y)`, and `rules.set` for `x[k] = v`. `prepare` for negative dimensions on `sum mean max min select narrow index gather transpose squeeze cat` and the query `size`; `select` also takes a negative index. 53 names have a rule now. |
+| `Variable.lua` | `__newindex` records `x[k] = v` (see below). A separate error message for functions that change their tensor in place. `Variable.originals`: the functions of `torch` that `installGlobal` replaced, so that autodiff itself always calls the originals. |
+| `engine.lua` | `resolve(a, seq)`: finds the value an argument had when a result was computed (see below). |
+| `init.lua` | `ad.installGlobal()`, `ad.uninstallGlobal()`, `ad.isGlobalInstalled()`. |
+| `gradcheck.lua` | The difference is taken relative to the gradient where that is larger than 1 (one test failed once by 2.8e-5 on a gradient in the thousands). |
+| `test/test.lua` | 27 tests, 334 checks. |
+| `test/speed.lua` | The speed measurement; not installed, not part of `autodiff.test()`. |
+
+**`x[k] = v`.** Lua cannot rebind the variable `x`, so the Variable object itself has to stand for the
+new value. `x` becomes the result of the function `set(old, k, v)`, which copies the tensor and assigns
+into the copy; `old` is a new Variable that takes over the previous tensor and history. Results that
+were computed from `x` before still name the object `x` as their argument. The engine notices this
+because such an argument has a larger sequence number than the result, which cannot happen otherwise,
+and follows `gradFn.replaced` back to the value that was used. So the gradient is right without the
+version counters of PyTorch. On a leaf that requires a gradient the assignment is an error. Without
+recording (inside `noGrad`, or when neither side requires a gradient) the tensor is changed in place.
+
+**installGlobal.** Replaces every function of the `torch` table that has a rule or is also a tensor
+method (except `type`, `typename`, `isTensor`, `isStorage`) by a function that scans its arguments for a
+Variable (also inside a list, for `cat`) and calls either autodiff or the original.
+
+**Decisions taken while building, to review:**
+
+* `*` between two tensors stays the matrix product, as in Torch7, and does not broadcast. `cmul`
+  is the element-wise product and does.
+* Broadcasting applies only to Variables. A size mismatch that Torch7 used to report (for example a
+  vector of 3 added to a 3x1 matrix, which Torch7 adds element by element when the element counts
+  agree) now follows the NumPy rule and gives a 3x3 result.
+* `expand` with `-1` ("keep this size") and negative indexes in `x[-1]` are not done.
+
+Tests added: values and gradients of every broadcasting function and operator for vector against
+matrix, column against row and three dimensions; sizes that do not fit; negative dimensions for every
+function that takes them; assignment (a result built from pieces, a value used before and after it is
+changed, ranges, masks, a tracked value assigned into a constant, the error on a leaf); the in-place
+error messages; `installGlobal` (plain tensors unchanged, Variables accepted, gradients right, the
+originals back after `uninstallGlobal`).
+
+| | Lua 5.5 | Ravi | Ravi JIT |
+|---|---|---|---|
+| Debian (three runs) | 27 tests, 334 checks, 0 failures | same | same |
+| Windows | 27 tests, 334 checks, 0 failures | same | same |
+
+**Speed.** One training step of a two layer network (linear, tanh, linear, mean squared error, plain
+gradient descent), Debian in WSL, one thread, time for one step. Run with `lua test/speed.lua`.
+
+| Batch, layer sizes | Runtime | `nn` | `autograd` direct | `autodiff` | autodiff / autograd | autodiff / nn |
+|---|---|---|---|---|---|---|
+| 1, 4 - 8 - 2 | Lua 5.5 | 51 us | 353 us | 113 us | 0.32 | 2.2 |
+| | Ravi | 52 us | 328 us | 119 us | 0.36 | 2.3 |
+| | Ravi JIT | 55 us | 333 us | 129 us | 0.39 | 2.3 |
+| 16, 32 - 64 - 10 | Lua 5.5 | 83 us | 417 us | 214 us | 0.51 | 2.6 |
+| | Ravi | 83 us | 385 us | 225 us | 0.58 | 2.7 |
+| | Ravi JIT | 86 us | 394 us | 235 us | 0.60 | 2.7 |
+| 64, 384 - 1536 - 384 | Lua 5.5 | 12.7 ms | 13.1 ms | 14.1 ms | 1.08 | 1.11 |
+| | Ravi | 13.0 ms | 13.8 ms | 14.7 ms | 1.07 | 1.13 |
+| | Ravi JIT | 12.8 ms | 13.1 ms | 14.2 ms | 1.08 | 1.11 |
+
+The aim in the Speed section was to be within about 20% of direct mode: with large tensors autodiff
+is 7 to 8% slower than direct mode and 11 to 13% slower than `nn`; with small tensors it is two to
+three times faster than direct mode. The design holds. As expected the JIT makes no difference. The
+8% at large sizes is not yet explained; one candidate is that `backward` copies each leaf gradient
+once (`clone` on the first call, `add` afterwards) where direct mode hands its tensors out. Not
+looked into.

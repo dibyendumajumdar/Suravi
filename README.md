@@ -39,6 +39,7 @@ Library | Description | Status
 [Torchx](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#torch-extensions-package) | A few extensions to torch and paths; needed by the RNN package | Included
 [Torch7-Graph](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#graph-package) | Graphs of nodes and edges, with topological sort and drawing through Graphviz; needed by nngraph | Included
 [Torch7-NNGraph](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#neural-network-graph-package) | Builds nn networks as graphs: several inputs and outputs, branches and skip connections | Included
+[Torch7-Autodiff](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#autodiff-package) | Automatic differentiation with a PyTorch-like interface: tensors with backward(), modules, optimizers | Included
 
 
 # Downloads

@@ -56,6 +56,10 @@ cd ravi-torch7-nngraph
 ravi -e "require 'nngraph' nngraph.test()"
 cd ..
 
+cd ravi-torch7-autodiff
+ravi -e "require 'autodiff' autodiff.test()"
+cd ..
+
 cd ravi-torchx
 ravi -e "require 'torchx' torchx.test()"
 cd ..

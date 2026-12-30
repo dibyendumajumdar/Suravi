@@ -71,6 +71,25 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
 * nn: `MSECriterion` adds up a `FloatTensor` loss in double precision.
 * optim: `lbfgs` returns the same three values when it stops at the starting point.
 
+### New package: autodiff
+
+* `ravi-torch7-autodiff` is a new package, written for Suravi: automatic differentiation for Torch with a
+  PyTorch-like interface. A tensor wrapped in a Variable remembers how it was computed, and
+  `loss:backward()` fills the `grad` of the parameters. See [t7autodiff.md](t7autodiff.md), which has a
+  table for readers who know PyTorch.
+* It has gradient rules for 77 Torch functions (those of `autograd`, from which they were taken, and 24
+  more, among them `maskedFill`, `erf`, `permute`, `var`, `std`, `norm`, `sort` and `topk`), the operators,
+  indexing and assignment. Element-wise operations broadcast and negative dimension numbers count from
+  the end, on Variables only: plain Torch tensors behave as before.
+* `ad.nn` has `Module` and the layers `Linear`, `Embedding`, `LayerNorm`, `Dropout`, `Sequential`,
+  `ModuleList` and the activations; `ad.functional` has `softmax`, `crossEntropy`, `gelu` and others;
+  `ad.optim` has `SGD`, `Adam` and `AdamW`. `ad.nn.wrap` makes a module of the `nn` package usable inside.
+* It changes nothing outside itself unless `ad.installGlobal()` is called.
+* New example `char-gpt` in `ravi-torch7-demos`: a small GPT that learns to write text character by
+  character. `run_torch_examples.lua` runs it.
+* It is built by the build scripts and its tests are run by the `run_tests` scripts (52 tests).
+* The Windows package script also copies `NOTICE` files into the `licenses` folder.
+
 ### New packages: graph and nngraph
 
 * `ravi-torch7-nngraph` is the Torch `nngraph` package: `nn` networks written as graphs, with several inputs

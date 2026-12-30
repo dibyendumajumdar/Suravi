@@ -100,8 +100,18 @@ This package contains several optimization routines and a logger for [Torch](htt
 
 The [Autograd](t7autograd.md) package provide automatic differentiation of [Torch](https://github.com/dibyendumajumdar/ravi-torch7) expressions
 
-A separate package with a PyTorch-like interface (tensors with `backward()`, modules, optimizers),
-`autodiff`, is planned; see the [design note](autodiff-design.md). It is not implemented.
+For a PyTorch-like interface see the `autodiff` package below.
+
+<a name="autodiff.dok"></a>
+# Autodiff package
+
+[autodiff](t7autodiff.md) is automatic differentiation with a PyTorch-like interface: tensors that
+remember how they were computed and have `backward()`, modules (`Linear`, `Embedding`, `LayerNorm` ...),
+functions (`softmax`, `crossEntropy` ...) and optimizers (`SGD`, `Adam`, `AdamW`). Element-wise
+operations broadcast. It is written in Lua and needs only the `torch` package; layers of the `nn` package
+can be used inside it. The page has a table for readers who know PyTorch. An example, a small GPT that
+learns to write text character by character, is in `ravi-torch7-demos/char-gpt`. How the package is
+built is described in the [design note](autodiff-design.md).
 
 <a name="image.dok"></a>
 # Image package

@@ -47,6 +47,10 @@ cd ravi-torch7-nngraph
 lua -e "require 'nngraph' nngraph.test()"
 cd ..
 
+cd ravi-torch7-autodiff
+lua -e "require 'autodiff' autodiff.test()"
+cd ..
+
 cd ravi-torchx
 lua -e "require 'torchx' torchx.test()"
 cd ..

@@ -109,3 +109,7 @@
 	path = ravi-torch7-nngraph
 	url = https://github.com/dibyendumajumdar/ravi-torch7-nngraph.git
 	branch = ravi-distro
+[submodule "ravi-torch7-autodiff"]
+	path = ravi-torch7-autodiff
+	url = https://github.com/dibyendumajumdar/ravi-torch7-autodiff.git
+	branch = ravi-distro

@@ -62,7 +62,7 @@ function New-Package([string]$folder, [string]$name, [string]$title, [string]$la
             $module = $_.Name
             if (($module -eq 'ravi' -or $module -eq 'ravi-simplex') -and $language -ne 'ravi') { return }
             if ($module -in 'ravi-torch7-demos', 'ravi-torch7-tutorials') { return }
-            Get-ChildItem $_.FullName -File | Where-Object { $_.Name -match '^(LICENSE|COPYRIGHT)' } |
+            Get-ChildItem $_.FullName -File | Where-Object { $_.Name -match '^(LICENSE|COPYRIGHT|NOTICE)' } |
                 ForEach-Object { Copy-Item $_.FullName "$licenses\${module}_$($_.Name)" }
         }
         Get-ChildItem "$top\ravi-external-libs\licenses" -File | Where-Object { $_.Name -notlike 'openssl*' } |

@@ -31,6 +31,7 @@ useful utilities.
 ## Torch examples ##
 
 The Suravi submodules `ravi-torch7-tutorials` and `ravi-torch7-demos` have example programs for the Torch libraries. They are not part of the build.
+One of them, `char-gpt` in `ravi-torch7-demos`, is new: a small GPT written with the [autodiff](t7autodiff.md) package.
 The script `run_torch_examples.lua`, in the top folder of Suravi, runs the ones that work with Suravi and checks their results, using small synthetic datasets:
 
 ```

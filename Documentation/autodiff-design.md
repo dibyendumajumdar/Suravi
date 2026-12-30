@@ -1,8 +1,10 @@
 # autodiff: a PyTorch-like automatic differentiation package for Lua Torch (design note)
 
-Status: **design only, nothing implemented.** Written 30 Dec 2026. The package is `autodiff`, in the
-repository `ravi-torch7-autodiff` (created by the repository owner on 30 Dec 2026 with a licence and a
-README only).
+Status: **implemented**, all six steps of the plan below, on 30 Dec 2026. The package is `autodiff`, in the
+repository `ravi-torch7-autodiff` (branch `ravi-distro`), a submodule of Suravi. The user documentation is
+[t7autodiff.md](t7autodiff.md). This note is the design as it was agreed before the work, followed by the
+section **Progress**, which records for each step what was built, where it departs from the design, and
+the test results. Where the two disagree, Progress is right.
 Part of the Torch7 work described in [torch7-modernisation.md](torch7-modernisation.md).
 
 ## Why
@@ -331,6 +333,9 @@ ravi-torch7-autodiff/
   NOTICE            which files come from torch-autograd, with its copyright line
 ```
 
+As built, `nn.lua` and `optim.lua` are called `modules.lua` and `optimizers.lua` (see step 4 in Progress),
+and the example has no hand-written `nn` version beside it.
+
 Work is done on a branch `ravi-distro`, as in the other repositories. Loaded with `require 'autodiff'`;
 it needs `torch`, and `nn` only for `ad.nn.wrap`.
 
@@ -377,7 +382,7 @@ buffers, so `nn` will stay the fastest of the three.
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small, **done** |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium, **done** |
 | 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium, **done** |
-| 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
+| 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small, **done** |
 
 Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner needs.
 
@@ -392,7 +397,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. Steps 1 to 5 are done (see below); the next step is step 6.
+No questions are open. All six steps are done (see below).
 
 ## Progress
 
@@ -698,3 +703,36 @@ any other model with small tensors.
 Two small changes outside the example: `ad.noGrad` now keeps the traceback of an error raised inside
 it (an error in `generate` or in the loss estimate pointed at `noGrad` itself); and
 `view` after `chunk` needs `contiguous()`, as after `transpose`, which the example's README notes.
+
+### Step 6 (30 Dec 2026): part of Suravi
+
+* Submodule `ravi-torch7-autodiff` (branch `ravi-distro`) added to Suravi.
+* Build: added after `ravi-torch7-nngraph` in `build/linux_build.sh`, `centos_build.sh`, `osx_build.sh`
+  and in `buildmsvc_lua55.bat`, `buildmsvc_ravi_debug.bat`, `buildmsvc_ravi_nojit_release.bat`. It has no
+  C code; CMake only installs the Lua files.
+* Tests: `autodiff.test()` added to `run_tests.sh`, `run_tests.bat` and `run_tests_lua55.bat`.
+* `build/package_win64.ps1` also copies files named `NOTICE` into the `licenses` folder of a package:
+  the Apache licence asks for the notice to go with the code, and `autodiff` has one.
+* Documentation: the page [t7autodiff.md](t7autodiff.md) (what it is beside `nn`, `autograd` and `optim`;
+  a table for readers who know PyTorch; the reference, which is the README of the package), an entry in
+  the documentation index and in the table of the top README, the changelog, and a line about
+  `char-gpt` in the Torch examples section of [t7index.md](t7index.md).
+
+Checks made: the submodule checkout in Suravi was built with the build line of `linux_build.sh` and, on
+Windows, with the cmake lines of the batch files, into scratch installs, and the test line of the
+`run_tests` scripts was run from inside the submodule folder as the scripts do: 52 tests, 654 checks, 0
+failures on Debian and Windows with Lua 5.5 and Ravi. The shell scripts pass `bash -n`.
+
+Not checked: a full build of Suravi from scratch with the edited scripts (it installs into the
+`Software` folders, which were left alone), the macOS and CentOS scripts, and `package_win64.ps1`.
+
+## What is left
+
+* GPU: `model:cuda()` is there but depends on the CUDA port (phase 8), which waits for a test on a GPU.
+* `torch.setnumthreads` does not set the thread count of OpenBLAS (step 5); a model with small tensors
+  needs `OMP_NUM_THREADS` set on a machine with many cores.
+* Not written: layers of autodiff's own for convolution, pooling and batch normalisation (`ad.nn.wrap`
+  covers them), learning rate schedulers, and gradient rules for Torch functions outside the 77 (a
+  function without a rule raises an error that names it).
+* Not measured: the speed of a whole model against the same model in `nn` (only a two layer network,
+  step 2), and a GPT of realistic size on a real text.

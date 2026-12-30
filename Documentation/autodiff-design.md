@@ -374,7 +374,7 @@ buffers, so `nn` will stay the fastest of the three.
 |---|---|---|
 | 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium, **done** |
 | 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small, **done** |
-| 3 | Missing gradient rules for GPT (table above) with numerical checks | small |
+| 3 | Missing gradient rules for GPT (table above) with numerical checks | small, **done** |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium |
 | 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
 | 6 | Add to Suravi as a submodule with build and test scripts; documentation: a page in `Documentation/` with the mapping table and a short tutorial; changelog | small |
@@ -392,7 +392,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. Steps 1 and 2 are done (see below); the next step is step 3.
+No questions are open. Steps 1 to 3 are done (see below); the next step is step 4.
 
 ## Progress
 
@@ -524,3 +524,47 @@ three times faster than direct mode. The design holds. As expected the JIT makes
 8% at large sizes is not yet explained; one candidate is that `backward` copies each leaf gradient
 once (`clone` on the first call, `add` afterwards) where direct mode hands its tensors out. Not
 looked into.
+
+### Step 3 (30 Dec 2026): the rules a GPT needs
+
+`ravi-torch7-autodiff` branch `ravi-distro`. 77 function names have a gradient rule now (53 before).
+
+| Added | Rule | Notes |
+|---|---|---|
+| `maskedFill(x, mask, value)` | `g` with the masked places set to 0; for a tracked `value` the sum of `g` at the masked places | Returns a changed copy (the Torch method works in place). `x` and the mask are broadcast against each other, so a `T x T` mask works on `B x H x T x T` scores. `util.broadcast` now also takes two tensors of different types. |
+| `maskedSelect(x, mask)` | `g` copied back to the masked places | |
+| `erf`, `erfc` | `g * 2/sqrt(pi) * exp(-x^2)`, and its negative | Also on numbers. |
+| `expm1`, `rsqrt`, `cinv`, `log2`, `log10`, `lgamma` | a line each | |
+| `mm`, `mv`, `dot` | as the `*` operator | `dot` gives a number. |
+| `permute(x, ...)` | the inverse permutation of `g` | Negative dimensions accepted. |
+| `unsqueeze(x, dim)` | `g` viewed in the size of `x` | Not a Torch7 function: written here because PyTorch code uses it often. `dim` from 1 to `x:dim() + 1`, or negative. |
+| `var`, `std` | `2 (x - mean) g / d` and `(x - mean) g / (d * std)`, with `d` = `n - 1`, or `n` when the flag is true | Over all elements, or along a dimension. |
+| `norm(x [, p [, dim]])` | `x |x|^(p-2) g / norm^(p-1)`, with the cases 1 and 2 written out | |
+| `cumsum(x [, dim])` | `sum(g) - cumsum(g) + g` along the dimension | |
+| `tril`, `triu` | the same function on `g` | |
+| `take(x, index)` | `put` of `g` with accumulation | |
+| `sort`, `topk` | `g` scattered back to the places the values came from | See below. |
+| `split(x, size [, dim])`, `chunk(x, n [, dim])` | none of their own: written with `narrow` in `Variable.lua` (`Variable.composites`) | Return a list of Variables. |
+| `trunc`, `multinomial`, `nonzero` | no gradient | Accept a tracked Variable; the result needs no gradient. |
+
+**`sort` and `topk`.** The design note listed these as "no gradient". They are built with a gradient
+for their values, as in PyTorch, because otherwise a loss computed from the largest values would
+silently lose its gradient. A rule sees only the first result (the values), not the indexes, so it
+calls `sort` or `topk` once more in `backward` to get them. That is one more sort per use; the
+indexes returned to the caller have no gradient.
+
+**Not done from the list in "Gradient rules to add":** `digamma` (its derivative needs a function
+Torch does not have), and `put` and `scatterAdd`, which change their tensor in place and so fall under
+the in-place rule. `cumprod` and `prod` have no rule either. None of these is needed for a GPT.
+
+Tests added (35 tests and 439 checks in all): every new rule against numerical gradients, including
+`maskedFill` with `-inf` followed by `exp`, with a broadcast mask, with a broadcast input and with a
+tracked value; layer normalisation written out with `mean`, `var` and broadcasting; GELU written with
+`erf`; `sort` and `topk` in both directions and along both dimensions; `split` and `chunk`; and one
+head of causal self-attention (three projections, scaled scores, causal mask, softmax, weighted sum)
+checked as a whole.
+
+| | Lua 5.5 | Ravi | Ravi JIT |
+|---|---|---|---|
+| Debian (two runs) | 35 tests, 439 checks, 0 failures | same | same |
+| Windows | 35 tests, 439 checks, 0 failures | same | same |

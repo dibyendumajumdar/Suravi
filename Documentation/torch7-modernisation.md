@@ -195,7 +195,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 8 (in progress) | CUDA backend: `cutorch` and `cunn` with THC and THCUNN from PyTorch v0.4.0. Compiles for Lua 5.5 and Ravi; the test on a GPU is still to do (see the phase 8 details) | large |
 | 9 (done) | Add the `graph` and `nngraph` packages: port both to Ravi and Lua 5.5, add to Suravi (see the phase 9 details) | small |
 | 10 (planned) | Apply to `cutorch` and `cunn` the CUDA fixes of v0.4.1 and v1.0.0 listed under "CUDA fixes in PyTorch v0.4.1 and v1.0.0", after the first GPU test has passed | medium |
-| 11 (in progress) | A new package `autodiff` (repository `ravi-torch7-autodiff`) with a PyTorch-like interface (tensors with `backward()`, modules, optimizers), and a character-level GPT example in the demos, so that small GPTs can be learned and written in Lua. Gradient rules copied from `autograd`, no dependency on it. Design note: [autodiff-design.md](autodiff-design.md); all design questions settled with the repository owner. Steps 1 and 2 of 6 (the core: Variable, rules, `backward`, gradient check; broadcasting, negative dimensions, `x[k] = v`, `installGlobal`, speed measured) are done | medium |
+| 11 (in progress) | A new package `autodiff` (repository `ravi-torch7-autodiff`) with a PyTorch-like interface (tensors with `backward()`, modules, optimizers), and a character-level GPT example in the demos, so that small GPTs can be learned and written in Lua. Gradient rules copied from `autograd`, no dependency on it. Design note: [autodiff-design.md](autodiff-design.md); all design questions settled with the repository owner. Steps 1 to 3 of 6 (the core: Variable, rules, `backward`, gradient check; broadcasting, negative dimensions, `x[k] = v`, `installGlobal`, speed measured; the gradient rules a GPT needs) are done | medium |
 
 Rules for the port:
 
@@ -266,6 +266,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 11 | Design note only for the `autodiff` package; name, own repository and copying from `autograd` decided with the repository owner | [autodiff-design.md](autodiff-design.md) |
 | 30 Dec 2026 | 11 | `autodiff` step 1: repository `ravi-torch7-autodiff` branch `ravi-distro` with the build, `NOTICE`, the rules copied from `autograd`, `Variable`, `backward`, `gradcheck`; 21 tests, 226 checks pass on Debian and Windows with Lua 5.5, Ravi and Ravi JIT | [autodiff-design.md](autodiff-design.md), section Progress |
 | 30 Dec 2026 | 11 | `autodiff` step 2: broadcasting, negative dimension numbers, recorded `x[k] = v`, in-place error messages, `ad.installGlobal()`; 27 tests, 334 checks pass on Debian and Windows with Lua 5.5, Ravi and Ravi JIT; speed: within 8% of `autograd` direct mode and 13% of `nn` at GPT-like sizes | [autodiff-design.md](autodiff-design.md), section Progress |
+| 30 Dec 2026 | 11 | `autodiff` step 3: 24 more gradient rules (`maskedFill`, `erf`, `mm`, `mv`, `dot`, `permute`, `unsqueeze`, `var`, `std`, `norm`, `cumsum`, `tril`, `triu`, `take`, `sort`, `topk` and others), `split` and `chunk`; 35 tests, 439 checks pass on Debian and Windows with Lua 5.5, Ravi and Ravi JIT, among them one head of causal self-attention | [autodiff-design.md](autodiff-design.md), section Progress |
 
 ### Phase 3a details
 

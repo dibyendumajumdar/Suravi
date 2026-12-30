@@ -129,7 +129,7 @@ Load it with `require 'rnn'`; its modules are added to the `nn` table.
  * [Reinforce modules and criterions](t7rnnreinforce.md) implement the REINFORCE learning rule.
 
 These documents are the originals. What they say about CUDA (`cutorch`, `cunn`, `:cuda()`) and about the
-`dataload`, `nnx` and `nngraph` packages does not apply, as those are not part of Suravi. The
+`dataload` and `nnx` packages does not apply, as those are not part of Suravi. The
 [examples](https://github.com/dibyendumajumdar/ravi-torch7-rnn/tree/ravi-distro/examples) listed there
 as simple training scripts run as they are; the advanced ones need `dataload`.
 
@@ -140,3 +140,19 @@ as simple training scripts run as they are; the advanced ones need `dataload`.
 `torch.group`, `torch.md5`, `torch.AliasMultinomial` and `paths.indexdir`. The `rnn` package needs it.
 `paths.indexdir` is written in plain Lua here and also works on Windows; `torch.MultiCudaTensor` needs
 CUDA and cannot be used.
+
+<a name="graph.dok"></a>
+# Graph package
+
+[graph](t7graph.md) has directed graphs of nodes and edges, with breadth-first and depth-first visits,
+topological sort and cycle detection. With Graphviz installed it also draws a graph and computes a layout.
+The `nngraph` package needs it.
+
+<a name="nngraph.dok"></a>
+# Neural network graph package
+
+[nngraph](t7nngraph.md) builds `nn` networks as graphs. Calling a module on other nodes, as in
+`nn.Linear(10, 20)(x)`, gives a node; `nn.gModule(inputs, outputs)` turns the graph into one module that
+is used like any other. This makes networks with several inputs and outputs, branches and skip
+connections easy to write. It can annotate the nodes, draw the network and, in debug mode, mark the
+node where an error happened.

@@ -48,6 +48,14 @@ cd ravi-torch7-image
 ravi -limage -e "image.test()"
 cd ..
 
+cd ravi-torch7-graph
+ravi -e "require 'graph' graph.test()"
+cd ..
+
+cd ravi-torch7-nngraph
+ravi -e "require 'nngraph' nngraph.test()"
+cd ..
+
 cd ravi-torchx
 ravi -e "require 'torchx' torchx.test()"
 cd ..

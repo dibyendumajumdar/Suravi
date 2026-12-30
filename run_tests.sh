@@ -64,6 +64,14 @@ cd ravi-torch7-image
 $lua -limage -e "image.test()"
 cd -
 
+cd ravi-torch7-graph
+$lua -e "require 'graph' graph.test()"
+cd -
+
+cd ravi-torch7-nngraph
+$lua -e "require 'nngraph' nngraph.test()"
+cd -
+
 cd ravi-torchx
 $lua -e "require 'torchx' torchx.test()"
 cd -

@@ -37,6 +37,8 @@ Library | Description | Status
 [Torch7-Image](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#image-package) | This package has functions to transform images, and to load and save them | Included
 [Torch7-RNN](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#recurrent-neural-network-package) | Recurrent neural networks for the nn package: RNN, LSTM, GRU and bidirectional forms | Included
 [Torchx](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#torch-extensions-package) | A few extensions to torch and paths; needed by the RNN package | Included
+[Torch7-Graph](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#graph-package) | Graphs of nodes and edges, with topological sort and drawing through Graphviz; needed by nngraph | Included
+[Torch7-NNGraph](https://github.com/dibyendumajumdar/Suravi/tree/master/Documentation#neural-network-graph-package) | Builds nn networks as graphs: several inputs and outputs, branches and skip connections | Included
 
 
 # Downloads

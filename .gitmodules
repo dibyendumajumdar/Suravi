@@ -101,3 +101,11 @@
 	path = ravi-torch7-rnn
 	url = https://github.com/dibyendumajumdar/ravi-torch7-rnn.git
 	branch = ravi-distro
+[submodule "ravi-torch7-graph"]
+	path = ravi-torch7-graph
+	url = https://github.com/dibyendumajumdar/ravi-torch7-graph.git
+	branch = ravi-distro
+[submodule "ravi-torch7-nngraph"]
+	path = ravi-torch7-nngraph
+	url = https://github.com/dibyendumajumdar/ravi-torch7-nngraph.git
+	branch = ravi-distro

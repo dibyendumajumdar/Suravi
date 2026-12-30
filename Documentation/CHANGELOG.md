@@ -71,6 +71,17 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
 * nn: `MSECriterion` adds up a `FloatTensor` loss in double precision.
 * optim: `lbfgs` returns the same three values when it stops at the starting point.
 
+### New packages: graph and nngraph
+
+* `ravi-torch7-nngraph` is the Torch `nngraph` package: `nn` networks written as graphs, with several inputs
+  and outputs, branches and skip connections. See [t7nngraph.md](t7nngraph.md).
+* `ravi-torch7-graph` is the `graph` package, which `nngraph` needs. See [t7graph.md](t7graph.md).
+* Neither needs the LuaJIT `ffi` library. Pictures are made by running the `dot` program of Graphviz, which
+  also works on Windows; without Graphviz everything except the pictures works. `graph.dot` needs a file
+  name, as there is no qt window.
+* Both are built by the build scripts and their tests are run by the `run_tests` scripts (graph 8 tests,
+  nngraph 41 tests).
+
 ### New packages: rnn and torchx
 
 * `ravi-torch7-rnn` is the Torch `rnn` package (recurrent networks: RNN, LSTM, GRU, sequencers, REINFORCE),

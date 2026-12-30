@@ -34,7 +34,7 @@ export LD_LIBRARY_PATH="$RAVI_HOME/$lib:$LD_LIBRARY_PATH"
 export LUA_PATH="$RAVI_HOME/share/lua/$version/?.lua;$RAVI_HOME/share/lua/$version/?/init.lua;./?.lua;./?/init.lua"
 export LUA_CPATH="$RAVI_HOME/$lib/?.so;$RAVI_HOME/$lib/lib?.so"
 
-for dir in $first ravi-cjson ravi-filesystem ravi-lpeglabel ravi-luasocket ravi-moses ravi-penlight $only ravi-torch-paths ravi-torch7-sys ravi-torch7 ravi-torch7-xlua ravi-torch7-nn ravi-torch7-optim ravi-torch7-autograd ravi-torch7-image ravi-torchx ravi-torch7-rnn ravi-torch-cephes ravi-libuv-luv ravi-protobuf; do
+for dir in $first ravi-cjson ravi-filesystem ravi-lpeglabel ravi-luasocket ravi-moses ravi-penlight $only ravi-torch-paths ravi-torch7-sys ravi-torch7 ravi-torch7-xlua ravi-torch7-nn ravi-torch7-optim ravi-torch7-autograd ravi-torch7-image ravi-torch7-graph ravi-torch7-nngraph ravi-torchx ravi-torch7-rnn ravi-torch-cephes ravi-libuv-luv ravi-protobuf; do
 	echo "Building $dir"
 	(cd $dir && rm -rf build && mkdir build && cd build && cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RAVI_HOME" .. && make install) || { echo "Building $dir failed"; exit 1; }
 done

@@ -193,6 +193,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 6 (done) | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand (see the phase 6 details) | open ended |
 | 7 (done) | Add the `rnn` package and `torchx`: port both to Ravi and Lua 5.5, add to Suravi (see the phase 7 details) | medium |
 | 8 (in progress) | CUDA backend: `cutorch` and `cunn` with THC and THCUNN from PyTorch v0.4.0. Compiles for Lua 5.5 and Ravi; the test on a GPU is still to do (see the phase 8 details) | large |
+| 9 (done) | Add the `graph` and `nngraph` packages: port both to Ravi and Lua 5.5, add to Suravi (see the phase 9 details) | small |
 
 Rules for the port:
 
@@ -258,6 +259,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 7 | `rnn` and `torchx` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (torchx 10 tests, rnn 89 tests three times each, nine rnn examples); Windows Lua 5.5, Ravi and Ravi JIT (torchx 10, rnn 89); then a level 3 run, see the phase 7 details | `ravi-torchx` `8e37433`, `ravi-torch7-rnn` `9dc3e88` (both branch `ravi-distro`), Suravi |
 | 30 Dec 2026 | 6 | Fixes taken by hand from PyTorch v0.4.1 and v1.0.0 in TH, THNN, nn and optim, and `torch.erfc` (details below). Tested: Debian and Windows with Lua 5.5, Ravi and Ravi JIT (torch 201 tests, nn 246, rnn 89, optim), then a level 3 run on all four at baseline. Suravi pointers moved | `ravi-torch7` `ec81a9a`, `ravi-torch7-nn` `bc70415`, `ravi-torch7-optim` `1d37446`; Suravi: pointers at these |
 | 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322`, `031afae` (take) and `0768061` (put, with ravi-torch7 `a272bf7`), cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
+| 30 Dec 2026 | 9 | `graph` and `nngraph` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian and Windows, Lua 5.5, Ravi and Ravi JIT (graph 8 tests, nngraph 41 tests). The drawing code has only run against a stand-in for Graphviz | `ravi-torch7-graph` `f2b88b7`, `ravi-torch7-nngraph` `e0f62ce` |
 
 ### Phase 3a details
 
@@ -615,7 +617,7 @@ unchanged upstream):
   Ravi allows fewer registers in a function than Lua and refused to load the file ("function or
   expression needs too many registers"). Repeated `local x = ...` declarations of the same name in these
   two tests are now assignments. `get_rougeS` needs `string.split`, which comes from `xlua`.
-* Tests: 89. Parts that need `nnx`, `nngraph` or `cunn` skip themselves (`SpatialGlimpse` needs `nnx`,
+* Tests: 89. Parts that need `nnx`, `nngraph` or `cunn` skip themselves (`nngraph` was added later, in phase 9) (`SpatialGlimpse` needs `nnx`,
   so those two tests do nothing here).
 * Examples (`examples/`): the nine "simple training scripts" run unchanged on Lua 5.5, Ravi and Ravi JIT
   (five of them loop until stopped). The five "advanced" ones need the `dataload` package, which is not
@@ -802,6 +804,54 @@ bash build/gpu_test.sh all               # the same for Lua 5.5 and Ravi
 
 After the tests pass: run the CUDA examples of `ravi-torch7-demos`, add both
 repositories to Suravi as submodules that are built only on request, and document them.
+
+### Phase 9 details: graph and nngraph
+
+Asked for by the repository owner on 30 Dec 2026, to make networks that are not a plain chain
+(for example the blocks of a transformer) easy to write. Both are submodules on branch `ravi-distro`,
+built after `ravi-torch7-image` and before `ravi-torchx`.
+
+**graph** (`ravi-torch7-graph`, upstream `torch/graph` at `37dac07`)
+
+* `Node.lua`, `Edge.lua` and the `Graph` class in `init.lua` needed no change for Lua 5.5 or Ravi.
+* `graphviz.lua` was rewritten. Upstream loaded `libgvc` and `libcgraph` through the LuaJIT `ffi`. Now the
+  graph is written to a temporary file and the `dot` program is run: `dot -K<algorithm> -T<type> -o out in`.
+  `graph.graphvizLayout` asks for the `plain` type and reads the `graph` line (width, height) and the
+  `node n<id> x y` lines; `Graph:todot()` names the nodes `n1`, `n2`, ... so the id comes from the name.
+  `graph.graphvizFile` takes the type from the file extension.
+* New: `graph.graphvizInstalled()` (runs `dot -V` once) and `graph.test()`.
+* `graph.dot` without a file name needs `qtsvg`; without it the call is an error that says to give a name.
+* On Windows `os.tmpname()` can return a name in the root of the drive; such a name is put under `%TEMP%`.
+* Tests: `test/test_graph.lua` (5 tests) and `test/test_graphviz.lua` (3 tests; one new, `files`) are
+  installed with the package. The layout test is skipped without Graphviz.
+
+**nngraph** (`ravi-torch7-nngraph`, upstream `torch/nngraph` at `3ed3b9b`)
+
+* The Lua modules needed no change for Lua 5.5 or Ravi. The only `ffi` use was in `nngraph.display`,
+  to choose the viewer command; it now looks at `package.config` and `uname`.
+* Debug mode (`nngraph.setDebug(true)`) writes the `.dot` file and runs `dot` only if Graphviz is
+  installed; otherwise it says that only the `.dot` file was written.
+* The tests used the `totem` package, which is not in Suravi. They now use `torch.Tester`; the three
+  `totem.nn` checks are in the new `test/testchecks.lua`:
+  `checkGradients` (numerical against `backward`, for the input and the parameters, with nested tables),
+  `checkSerializable` and `checkTypeCastable`. Checked that `checkGradients` fails for a module whose
+  gradient is wrong by 1%.
+* New: `nngraph.test()` runs the seven test files (41 tests). `test/test_old.lua` and `test/speed.lua`
+  are old scripts and are not installed.
+* The examples of the README were run on Lua 5.5 and Ravi with the drawing call replaced by a stub.
+
+**Not tested: real Graphviz.** Graphviz is not installed on the development machine (Debian or
+Windows), so `graph.dot`, `graph.graphvizFile` and `graph.graphvizLayout` have only run against a
+stand-in script that imitates `dot`. To test them, install Graphviz (`sudo apt install graphviz` in
+Debian) and run `lua -e "require 'graph' graph.test()"`: the `layout` and `files` tests then use it.
+
+How to repeat the package tests:
+
+```
+lua -e "require 'graph' graph.test()"
+lua -e "require 'nngraph' nngraph.test()"
+ravi -e "ravi.auto(true,1) require 'nngraph' nngraph.test()"
+```
 
 ## Known issues of the test tools
 

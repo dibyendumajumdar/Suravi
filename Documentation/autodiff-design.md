@@ -368,8 +368,8 @@ buffers, so `nn` will stay the fastest of the three.
 
 | Step | Content | Size |
 |---|---|---|
-| 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium |
-| 2 | `noGrad`, `detach`, in-place rules, broadcasting for the binary operations; speed measurement | small |
+| 1 | Repository set up (CMake build, `NOTICE`, branch `ravi-distro`); rules, helpers and gradient check copied from autograd and simplified; `Variable`, dispatch, engine; tests, including the comparison with autograd | medium, **done** |
+| 2 | Broadcasting for the binary operations; negative dimension numbers; in-place rules; the error message of `torch.sum(x)` and `ad.installGlobal()`; speed measurement (`noGrad` and `detach` were done in step 1) | small |
 | 3 | Missing gradient rules for GPT (table above) with numerical checks | small |
 | 4 | `functional`, `nn.Module` and the layers, `nn.wrap`, `optim` | medium |
 | 5 | The character-level GPT example with its data preparation, in `ravi-torch7-demos`, added to `run_torch_examples.lua` | small - medium |
@@ -388,4 +388,64 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
 * Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-No questions are open. The next step is step 1 of the table above.
+No questions are open. Step 1 is done (see below); the next step is step 2.
+
+## Progress
+
+### Step 1 (30 Dec 2026): the core
+
+Repository `ravi-torch7-autodiff`, branch `ravi-distro`. Files:
+
+| File | Content |
+|---|---|
+| `CMakeLists.txt` | Builds as a Torch package (`ADD_TORCH_PACKAGE(autodiff ...)`); installs the Lua files and `test/test.lua` into `share/lua/X/autodiff/`. |
+| `NOTICE` | Names torch-autograd (Copyright 2015 Twitter, Inc., Apache 2.0) and the two files derived from it. |
+| `rules.lua` | The gradient rules from autograd's `gradfuns.lua` as plain tables: `rules.operators`, `rules.get` (`x[k]`), `rules.grad` (by function name), `rules.nograd`, `rules.query`. A rule is a list with one function per argument, `rule[i](g, ans, x, y, ...)`, on plain tensors and numbers. |
+| `util.lua` | Helpers of the rules: `sumToSize`, `unbroadcast`, `elemwiseMul/Div/Pow`, `selectSliceCopy`, `narrowSliceCopy`, `indexAdd`, `catTableGradient` and others. |
+| `Variable.lua` | The class: fields `data`, `requiresGrad`, `grad`, `gradFn = {name, rule, args, values, n, seq}`; `apply` (unwraps the arguments, calls the function, records the result); metatable with operators, `__index` (methods made on demand from the rules and the `torch` table; number and table keys are indexing), `__newindex`; methods `item`, `detach`, `zeroGrad`, `isLeaf`, `backward`. |
+| `engine.lua` | `backward`: collects the recorded results below the root, sorts them by `seq` descending, calls the rules, adds the gradients to the leaves, frees the graph unless `retainGraph`. |
+| `gradcheck.lua` | `ad.gradcheck(f, {tensors}, opt)`: central differences against `backward`. Written new (autograd's works on its own function interface). |
+| `init.lua` | `ad.variable`, `ad.isVariable`, `ad.value`, `ad.noGrad`, `ad.isRecording`, `ad.torch` (functions of the `torch` table for Variables, made on demand), `ad.gradcheck`, `autodiff.test()`. As the other Torch packages it also sets the global `autodiff`. |
+| `test/test.lua` | 21 tests, 226 checks. |
+
+How a call is treated depends on the function name:
+
+| Kind | Functions | Result |
+|---|---|---|
+| with a rule | the 50 names of `rules.grad` and the operators | a Variable; recorded if an argument requires a gradient. Always out of place: `x:add(y)` is `torch.add(x, y)`. |
+| no gradient | `lt le gt ge eq ne all any floor ceil round sign` | a Variable that requires no gradient |
+| query | `size dim nDimension nElement isSameSizeAs isContiguous isSize type totable stride storageOffset isTensor` | the plain value |
+| any other | for example `zero`, `fill`, `cumsum`, `zeros`, `randn` | called as the tensor method or the `torch` function (so it may change the tensor in place); tensors in the result become Variables. An error if an argument requires a gradient and recording is on. |
+
+What differs from autograd's rules, beside the removal of its tape and code generation:
+
+* `expand`, `expandAs` and the element-wise rules use one function, `sumToSize`, which also handles
+  dimensions added in front. autograd's `unbroadcast` referred to an undefined variable in one branch.
+* `gather` uses `scatterAdd`, so an index given several times receives all its gradients (autograd used
+  `scatter`, which keeps only one). There is a test for it.
+* `view`, `viewAs`, `reshape`, `squeeze` make the gradient contiguous first.
+* `pow` accepts two tensors (Torch needs `cpow` for that); `cpow`, `double`, `float` are added.
+* `select` on a vector (the result is a number) works.
+* The rules for `copy` and `scatter` are left out: they change their argument in place.
+
+Tests: every rule against numerical gradients; the operators with numbers on either side; values used
+more than once (shared gradients); accumulation and `zeroGrad`; `backward` of a tensor with and without a
+gradient; the freed graph, `retainGraph`, and that intermediate Variables are collected by the garbage
+collector; `noGrad` (also nested and after an error); `detach`; errors for functions without a rule and for
+`x[k] = v`; a two layer network trained by gradient descent; that the numerical check rejects a rule that
+is 1% wrong; nine functions compared with autograd's gradients (to 1e-10; skipped when autograd is not
+installed).
+
+| | Lua 5.5 | Ravi | Ravi JIT |
+|---|---|---|---|
+| Debian (with autograd installed) | 21 tests, 226 checks, 0 failures | same | same |
+| Windows (autograd comparison ran too) | 21 tests, 226 checks, 0 failures | same | same |
+
+Not done yet, and where it is planned: broadcasting in the forward direction (`a + b` still needs equal
+sizes, as in Torch7), negative dimensions, `ad.installGlobal()` and the helpful error for `torch.sum(x)`
+(today it is Torch's own "invalid arguments" error) - step 2. The package is not yet a submodule of
+Suravi - step 6.
+
+To build and test on another machine: build Suravi (or at least `ravi-torch7`), then in
+`ravi-torch7-autodiff`: `mkdir build && cd build && cmake -DCMAKE_INSTALL_PREFIX=<Suravi install> .. &&
+cmake --build . --target install`, and run `lua -e "require 'autodiff' autodiff.test()"`.

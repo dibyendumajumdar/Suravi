@@ -1,5 +1,18 @@
 # Change Log
 
+## After 1.0-Beta9
+
+### Torch7 brought closer to PyTorch v0.4.0
+
+The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
+
+* New functions: `torch.log10`, `log2`, `expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `trigamma`, `polygamma`,
+  `zerosLike`, `onesLike`, `arange`, `take`, `scatterAdd`, `standardGamma`, `btrifact`, `btrisolve`, and
+  `torch.normal` with a tensor of means and/or standard deviations.
+* Fixed: `remainder` and `cremainder` of integer tensors gave the wrong sign for large divisors.
+* Fixed: `scatter` with an index smaller than the destination read beyond the end of the index.
+* `norm` along a dimension is faster for p = 1, 2 and 3.
+
 ## December 2026
 
 The aim of this work was to test the Suravi libraries with Ravi, both interpreted and JIT

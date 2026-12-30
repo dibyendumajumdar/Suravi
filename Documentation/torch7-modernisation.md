@@ -244,11 +244,22 @@ pragmas, and new exported symbols.
 | 29 Dec 2026 | - | Survey and plan written | this document |
 | 29 Dec 2026 | 1 | TH fixes, `torch.log10`, `torch.log2`. Tested: Debian Lua 5.5 (torch 177 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter and JIT (torch, nn), Windows Lua 5.5 (torch, nn). `digamma` checked in C against known values. Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `b74d493` |
 | 29 Dec 2026 | 2 | New Lua functions (section 3) and the `scatter` / `scatterAdd` small index fix. Tested: Debian Lua 5.5 (torch 192 tests, nn 212, image 41, 28 examples, optim, autograd: baseline results), Debian Ravi interpreter (torch, nn) and JIT (torch; nn passed except the flaky `LookupTable` test, see below), Windows Lua 5.5 (torch 192, nn 212). Suravi's `ravi-torch7` submodule pointer not moved yet | `ravi-torch7` `2fc7921` |
+| 30 Dec 2026 | 1 + 2 | Level 3 run: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). All results equal the `1.0-Beta9` baseline; the only extra failures were single runs of the flaky tests listed below. The luv tests were not run (luv does not use torch). Suravi's `ravi-torch7` pointer moved | Suravi: `ravi-torch7` at `2fc7921` |
 
-## Known flaky test
+## Known flaky tests
 
 `nn.test` `LookupTable` fails now and then with "unexpected norm after renorm". The test picks the
 norm type with `math.random()`; when that is below about 0.002 the p-norm overflows to `inf` and the
 check fails. It happens in roughly 1 run in 500, on any platform and on the `1.0-Beta9` baseline too
 (reproduced on Debian with Lua 5.5, 29 Dec 2026). It is a fault of the test, not of the library.
 To be fixed in `ravi-torch7-nn` during phase 3 by keeping the random norm type away from 0.
+
+`torch.test` `logNormal` fails now and then with "mean is wrong": it compares the mean of 100 random
+numbers with a tolerance of 0.02, which fails in about 1 run in 400. Same numbers on the `1.0-Beta9` build.
+
+autograd `Optimized_LessThan` fails now and then with "Incorrect gradient". The function under test has a
+jump (at sum = 3), and the gradient check uses random input. Run alone (`ravi test.lua LessThan`) it failed
+in 30 of 180 runs on the new build and in 35 of 180 on the `1.0-Beta9` build; the check itself gives
+identical numbers on both for the same seeds. In the full autograd test it showed up in 6 of 75 runs on the
+new build and in none of 75 on `1.0-Beta9`. That difference is not explained; the likely cause is that the
+random numbers the test gets depend on what ran before it.

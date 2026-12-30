@@ -256,7 +256,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 5 | New Lua modules from `torch.nn` and `torch.optim` (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 239 tests; image 41; autograd baseline; 28 examples; optim `test_lr_scheduler.lua` 9 tests), Windows Lua 5.5 and Ravi (nn 239; optim tests). Suravi's `ravi-torch7-nn` and `ravi-torch7-optim` pointers moved; `run_tests` scripts now run the optim scheduler test | `ravi-torch7-nn` `a83d96e`, `ravi-torch7-optim` `93f5f03`; Suravi: pointers at these |
 | 30 Dec 2026 | 7 | `rnn` and `torchx` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (torchx 10 tests, rnn 89 tests three times each, nine rnn examples); Windows Lua 5.5, Ravi and Ravi JIT (torchx 10, rnn 89); then a level 3 run, see the phase 7 details | `ravi-torchx` `8e37433`, `ravi-torch7-rnn` `9dc3e88` (both branch `ravi-distro`), Suravi |
 | 30 Dec 2026 | 6 | Fixes taken by hand from PyTorch v0.4.1 and v1.0.0 in TH, THNN, nn and optim, and `torch.erfc` (details below). Tested: Debian and Windows with Lua 5.5, Ravi and Ravi JIT (torch 201 tests, nn 246, rnn 89, optim), then a level 3 run on all four at baseline. Suravi pointers moved | `ravi-torch7` `ec81a9a`, `ravi-torch7-nn` `bc70415`, `ravi-torch7-optim` `1d37446`; Suravi: pointers at these |
-| 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322`, cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
+| 30 Dec 2026 | 8 | `cutorch` and `cunn`: THC and THCUNN from PyTorch v0.4.0, a generated C binding instead of the ffi, changes for the CUDA 12.4 toolkit (details below). Compiled and linked in Debian for Lua 5.5 and Ravi, no undefined symbols. Not run on a GPU yet | cutorch `4a23322` and `031afae` (take), cunn `49d03f7` (branch `ravi-distro`, not Suravi submodules yet) |
 
 ### Phase 3a details
 
@@ -710,8 +710,9 @@ libraries would not match our `TH` and `THNN`.
 * `TensorMath.lua`:
   * the cwrap of ravi-torch7 has no `short` type: aliased to `int16_t`;
   * new: `log10`, `log2`, `expm1`, `erf`, `erfinv`, `lgamma`, `digamma`, `polygamma`, and `random`
-    (`random()`, `random(b)` for 1..b, `random(a, b)` for a..b, as on the CPU);
-  * not wrapped yet: `take` and `put` (see below), `geqrf` and `trtrs` (need MAGMA).
+    (`random()`, `random(b)` for 1..b, `random(a, b)` for a..b, as on the CPU), and `take`, which checks
+    the index range first so that a bad index is a Lua error and not a failed assert on the device;
+  * not wrapped: `put` (not exposed on the CPU either), `geqrf` and `trtrs` (need MAGMA).
 * `test/test.lua`: `unpack` and `math.pow` for Lua 5.3 and later.
 * The C binding needs no Lua 5.1 changes (luaT covers them). `FFI.lua` does nothing without LuaJIT, so
   `cutorch.createCudaUVATensor`, `toFloatUVATensor` and `toCudaUVATensor`, which need `torch.data`, do not work.
@@ -740,10 +741,11 @@ libraries would not match our `TH` and `THNN`.
 
 **Known gaps to settle on the GPU**
 
-* `take` and `put` (new in v0.4.0) are not wrapped: `indexToOffset` in `THCTensorIndex.cu` subtracts
-  `TH_INDEX_BASE` from the offset after the strides were applied, which is right only for a contiguous
-  tensor, and its assert rejects the last element when indexes are 1-based. PyTorch never ran this with
-  base 1. It needs a fix and a test on the GPU.
+* `take` and `put` (new in v0.4.0): `indexToOffset` in `THCTensorIndex.cu` subtracted `TH_INDEX_BASE`
+  from the offset after the strides were applied, which is right only for a contiguous tensor, and its
+  assert rejected the last element when indexes are 1-based; PyTorch never ran this with base 1. Fixed
+  (the base is taken off the index first, also in `WrapIndexOp` for `put` with accumulate), and
+  `test.take` in the cutorch tests covers `take`. **This is our own change: check `take` first on the GPU.**
 * Half precision tensors (`CudaHalfTensor`) are compiled in and are part of both test suites.
 * MAGMA was not installed, so the linear algebra functions (`gesv`, `gels`, `symeig`, `svd`, `potrf`, `qr`
   and so on) raise "No CUDA implementation of ... Install MAGMA and rebuild cutorch".
@@ -796,7 +798,7 @@ bash build/gpu_test.sh all               # the same for Lua 5.5 and Ravi
   `CMAKE_EXTRA=-DCMAKE_CUDA_HOST_COMPILER=g++-12`.
 * Stop the VM from the Azure portal ("Stopped (deallocated)") when not using it.
 
-After the tests pass: wrap `take` and `put`, run the CUDA examples of `ravi-torch7-demos`, add both
+After the tests pass: run the CUDA examples of `ravi-torch7-demos`, add both
 repositories to Suravi as submodules that are built only on request, and document them.
 
 ## Known issues of the test tools

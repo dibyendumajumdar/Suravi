@@ -247,7 +247,7 @@ layer does not. The rules are simple instead:
 Torch7 tensors do not broadcast. PyTorch code relies on it often (`x + bias`, `mask` against
 attention scores). Two levels:
 
-* **In autodiff (planned):** the binary operators and `add`, `sub`, `cmul`, `cdiv`, `maskedFill`
+* **In autodiff:** the binary operators and `add`, `sub`, `cmul`, `cdiv`, `maskedFill`
   on Variables expand their arguments to a common shape by the NumPy rule before calling Torch.
   `expand` is free (no copy) and already has a gradient rule; the gradient for the smaller argument is
   summed back with the existing `unbroadcast` helper in `gradfuns.lua`.
@@ -295,7 +295,7 @@ Every rule, copied or new, gets a numerical check.
 | `x @ y`, `x.transpose(1, 2)` | `x * y` or `x:bmm(y)`, `x:transpose(2, 3)` (dimensions from 1) |
 | `x.masked_fill(mask, v)` | `x:maskedFill(mask, v)` |
 | `nn.Module`, `nn.Linear`, `nn.Embedding`, `nn.LayerNorm` | `ad.nn.Module`, `ad.nn.Linear`, `ad.nn.Embedding`, `ad.nn.LayerNorm` |
-| `F.softmax(x, dim=-1)` | `F.softmax(x, x:dim())`; negative dimensions are accepted as a convenience |
+| `F.softmax(x, dim=-1)` | `F.softmax(x, -1)` or `F.softmax(x, x:dim())` |
 | `torch.optim.AdamW(model.parameters(), lr=...)` | `ad.optim.AdamW(model:parameters(), {lr = ...})` |
 | `model.state_dict()`, `torch.save` | `model:stateDict()`, `torch.save` |
 
@@ -385,10 +385,7 @@ Steps 1 to 3 give something usable for experiments; 4 to 6 give what a learner n
 * Names are camelCase (`zeroGrad`, `requiresGrad`, `crossEntropy`), as everywhere in Torch7. No snake_case aliases.
 * The global `torch` table is not touched; `torch.sum(x)` on a Variable is an error that points to `x:sum()` and
   `ad.torch.sum(x)`. `ad.installGlobal()` is the opt-in for the other behaviour (section 3).
+* Broadcasting is included in the operators on Variables (section 9). Plain Torch7 tensors are not changed.
+* Negative dimension numbers are accepted in `autodiff` (`-1` is the last dimension); dimensions still count from 1.
 
-## Open questions for the repository owner
-
-1. **Broadcasting** in the Variable operators (section 9): include it, or keep Torch7's strict shapes
-   and ask for explicit `expand`? The note assumes it is included.
-2. **Dimension numbers**: dimensions count from 1 as everywhere in Torch7. Should negative numbers
-   (`-1` for the last) be accepted? The note assumes yes, in the new package only.
+No questions are open. The next step is step 1 of the table above.

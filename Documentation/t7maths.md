@@ -608,6 +608,15 @@ This function is more accurate than `torch.exp(x) - 1` for small values of `x`.
 `x:erf()` replaces all elements in-place with their error function.
 
 
+<a name="torch.erfc"></a>
+### [res] torch.erfc([res,] x) ###
+
+`y = torch.erfc(x)` returns a new `Tensor` with the complementary error function `1 - erf(x)` of the elements of `x`.
+It stays accurate for large `x`, where `1 - torch.erf(x)` rounds to 0.
+
+`x:erfc()` replaces all elements in-place.
+
+
 <a name="torch.erfinv"></a>
 ### [res] torch.erfinv([res,] x) ###
 <a name="torch.erfinv"></a>
@@ -2263,6 +2272,9 @@ Note that many of the operations in [dimension-wise operations](#torch.columnwis
 
 `y = torch.norm(x, p, dim)` returns the `p`-norms of the `Tensor` `x` computed over the dimension `dim`.
 
+`p` can be `math.huge` for the largest absolute value and `-math.huge` for the smallest; `p = 0` counts the
+elements that are not zero.
+
 
 <a name="torch.renorm"></a>
 ### torch.renorm([res], x, p, dim, maxnorm) ###
@@ -2302,6 +2314,7 @@ See [Hinton et al. 2012, p. 2](http://arxiv.org/pdf/1207.0580.pdf).
 `y = torch.dist(x, y)` returns the `2`-norm of `x - y`.
 
 `y = torch.dist(x, y, p)` returns the `p`-norm of `x - y`.
+`p` can be `math.huge`, `-math.huge` and `0`, with the same meaning as in [`norm`](#torch.norm).
 
 
 <a name="torch.numel"></a>

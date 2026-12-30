@@ -43,6 +43,34 @@ The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
   error when both `weightDecay` and `weightDecays` are given; `optim.lbfgs` no longer writes a global variable.
 * `run_tests` scripts run the new optim test `test_lr_scheduler.lua`.
 
+### Fixes taken from PyTorch v0.4.1 and v1.0
+
+What was looked at, taken and left out is in the phase 6 details of [torch7-modernisation.md](torch7-modernisation.md).
+
+* New function `torch.erfc`.
+* `norm`, `dist` and `renorm` accept `math.huge` as `p` (largest absolute value); `norm` and `dist` also
+  accept `-math.huge` (smallest), and `dist` accepts 0. Before, these gave 1 or nan.
+* Fixed: `x:normal()` on a contiguous view of 16 or more elements that does not start at the beginning of its
+  storage wrote to the start of the storage and left the view untouched.
+* Fixed: `torch.cmax(x, value)` and `torch.cmin(x, value)` replaced a nan in `x` by `value`.
+* Fixed: copying negative floating point values to a `ByteTensor` or `ByteStorage` depended on the compiler;
+  the values now wrap (-1 becomes 255) everywhere.
+* `torch.multinomial` rejects probabilities that are infinite or nan, and, without replacement, a request for
+  more samples than there are categories with a probability above zero (this used to return a wrong sample without an error).
+* `torch.range` and `torch.arange` reject bounds that are not finite and sizes that overflow.
+* nn fixed: max pooling (`SpatialMaxPooling`, `SpatialDilatedMaxPooling`, `SpatialAdaptiveMaxPooling`, the
+  volumetric ones and `TemporalMaxPooling`) dropped a nan in the pooling window; the nan is now the result.
+  `HardShrink` and `HardTanh` pass a nan through.
+* nn fixed: `Fold` did not check the number of blocks of its input against the output size and could read
+  past the end of the input. `Unfold`, `Fold` and `TemporalRowConvolution` accepted a kernel larger than the
+  padded input.
+* nn fixed: `SpatialLPPooling` with `pnorm` other than 2 gave a nan gradient for a pooling window of zeros.
+* nn fixed: `SpatialUpSamplingBilinear`, `TemporalUpSamplingLinear` and trilinear `UpSampling` leaked the
+  input when the output size equals the input size and the input is not contiguous. They compute the
+  source positions in double precision, so `DoubleTensor` results are no longer limited to float accuracy.
+* nn: `MSECriterion` adds up a `FloatTensor` loss in double precision.
+* optim: `lbfgs` returns the same three values when it stops at the starting point.
+
 ### New packages: rnn and torchx
 
 * `ravi-torch7-rnn` is the Torch `rnn` package (recurrent networks: RNN, LSTM, GRU, sequencers, REINFORCE),

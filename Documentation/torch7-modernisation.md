@@ -15,12 +15,13 @@ extending them. We want to bring those fixes and additions back to Lua, as far a
 | What | Where | Version |
 |---|---|---|
 | PyTorch | `https://github.com/pytorch/pytorch`, tag `v0.4.0` | commit `3749c581` (April 2018) |
+| PyTorch, phase 6 only | the same repository, tags `v0.4.1` and `v1.0.0` | July and December 2018 |
 | Upstream Torch7 | `https://github.com/torch/torch7` | `814ea4a` |
 | Upstream nn | `https://github.com/torch/nn` | `8726825` (2 Oct 2017) |
 | Upstream optim | `https://github.com/torch/optim` | `a5ceed7` (27 Nov 2017) |
-| Our torch7 | `ravi-torch7`, branch `ravi-distro-aten` | `9f70204` |
-| Our nn | `ravi-torch7-nn`, branch `ravi-distro` | `a322a4a` at the survey; `a83d96e` after phase 5 |
-| Our optim | `ravi-torch7-optim`, branch `ravi-distro` | `0d838a1` at the survey; `93f5f03` after phase 5 |
+| Our torch7 | `ravi-torch7`, branch `ravi-distro-aten` | `9f70204` at the survey; `ec81a9a` after phase 6 |
+| Our nn | `ravi-torch7-nn`, branch `ravi-distro` | `a322a4a` at the survey; `a83d96e` after phase 5; `bc70415` after phase 6 |
+| Our optim | `ravi-torch7-optim`, branch `ravi-distro` | `0d838a1` at the survey; `93f5f03` after phase 5; `1d37446` after phase 6 |
 
 v0.4.0 is the chosen target because it is about the last PyTorch release where `TH` and `THNN` still
 have the Torch7 layout (`generic/` files and macros) and can be compared file by file. After it,
@@ -188,7 +189,7 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 3c (done) | New THNN functions with new Lua modules, tests and docs | medium |
 | 4 (done) | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
 | 5 (done) | New Lua modules from section 6, in order of usefulness; what was left out and why is in the phase 5 details | open ended |
-| 6 | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand | open ended |
+| 6 (done) | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand (see the phase 6 details) | open ended |
 | 7 (done) | Add the `rnn` package and `torchx`: port both to Ravi and Lua 5.5, add to Suravi (see the phase 7 details) | medium |
 
 Rules for the port:
@@ -253,6 +254,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 4 | Behaviour fixes from reading `torch/legacy/nn` and `legacy/optim` against the Lua (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 230 tests), optim test scripts give the baseline numbers | `ravi-torch7-nn` `2b867f8`, `ravi-torch7-optim` `93f5f03` |
 | 30 Dec 2026 | 5 | New Lua modules from `torch.nn` and `torch.optim` (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 239 tests; image 41; autograd baseline; 28 examples; optim `test_lr_scheduler.lua` 9 tests), Windows Lua 5.5 and Ravi (nn 239; optim tests). Suravi's `ravi-torch7-nn` and `ravi-torch7-optim` pointers moved; `run_tests` scripts now run the optim scheduler test | `ravi-torch7-nn` `a83d96e`, `ravi-torch7-optim` `93f5f03`; Suravi: pointers at these |
 | 30 Dec 2026 | 7 | `rnn` and `torchx` ported to Ravi and Lua 5.5 and added to Suravi as submodules (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (torchx 10 tests, rnn 89 tests three times each, nine rnn examples); Windows Lua 5.5, Ravi and Ravi JIT (torchx 10, rnn 89); then a level 3 run, see the phase 7 details | `ravi-torchx` `8e37433`, `ravi-torch7-rnn` `9dc3e88` (both branch `ravi-distro`), Suravi |
+| 30 Dec 2026 | 6 | Fixes taken by hand from PyTorch v0.4.1 and v1.0.0 in TH, THNN, nn and optim, and `torch.erfc` (details below). Tested: Debian and Windows with Lua 5.5, Ravi and Ravi JIT (torch 201 tests, nn 246, rnn 89, optim), then a level 3 run on all four at baseline. Suravi pointers moved | `ravi-torch7` `ec81a9a`, `ravi-torch7-nn` `bc70415`, `ravi-torch7-optim` `1d37446`; Suravi: pointers at these |
 
 ### Phase 3a details
 
@@ -453,6 +455,111 @@ From the list in section 6, not added, with the reason:
 New nn tests: `SELU`, `AlphaDropout`, `GroupNormalization`, `InstanceNormalization`, `EmbeddingBag`,
 `BCEWithLogitsCriterion`, `PoissonNLLCriterion`, `TripletMarginCriterion`, `WeightInit`.
 New optim test file: `test/test_lr_scheduler.lua` (9 tests, uses `torch.Tester`), now run by Suravi's `run_tests` scripts.
+
+### Phase 6 details
+
+PyTorch tags `v0.4.1` (July 2018) and `v1.0.0` (December 2018) were compared with `v0.4.0` by hand:
+`aten/src/TH`, `aten/src/THNN`, `torch/legacy` (present up to v0.4.1), `torch/optim`, `torch/nn/init.py`
+and the parts of `torch/nn/functional.py` and `torch/nn/modules` that have a Lua counterpart. Most of the
+difference is refactoring (C to C++, tensors without dimensions or with empty dimensions, `reduce` flags
+turned into an enum, functions moved to ATen); only changes of results or of memory safety were taken.
+To repeat the comparison: a shallow clone with the three tags
+(`git fetch --depth 1 origin tag v0.4.1 tag v1.0.0`), then `git diff -M -w v0.4.0 v0.4.1 -- aten/src/TH`
+and so on. By v1.0.0 `THTensorMath` is split over three files and has to be compared function by function.
+
+**Taken into `ravi-torch7` (TH)**
+
+| What | From | Before |
+|---|---|---|
+| `normal()` on a contiguous view of 16 or more elements uses the view's storage offset | v1.0.0 | wrote to the start of the storage and left the view untouched |
+| `cmax(x, value)` and `cmin(x, value)` keep a nan | v0.4.1 | nan replaced by `value` |
+| `norm`, `renorm` with `p = math.huge`; `norm` with `-math.huge` | v0.4.1, v1.0.0 | 1 or nan |
+| `dist` with `p` of `math.huge`, `-math.huge` and 0 | v1.0.0 | 1, nan or inf |
+| float or double copied to a Byte tensor goes through `int64_t` | v0.4.1 | a negative value is undefined behaviour in C. Also applied to storage copies, which PyTorch did not change |
+| `multinomial` rejects infinite and nan probabilities | v0.4.1 | nan in the cumulative distribution |
+| `multinomial` without replacement rejects more samples than categories with a probability above zero | v1.0.0 | returned a repeated or zero probability category |
+| `arange` rejects bounds that are not finite and sizes that overflow | v1.0.0 | undefined cast, then a resize. Also applied to `range`, which PyTorch did not change |
+| `renorm` loop counter is 64 bit; `TH_API` on seven `THLapack` declarations; `conv3Dmv` error text | both | - |
+| new `erfc` (`torch.erfc`) | v0.4.1 | - |
+
+**Taken into `ravi-torch7-nn`**
+
+| What | From | Before |
+|---|---|---|
+| max pooling gives nan for a window with a nan: `SpatialDilatedMaxPooling` (and so `SpatialMaxPooling`), `SpatialAdaptiveMaxPooling`, both volumetric ones | v0.4.1 | nan dropped; a window of only nan gave `-inf` and index -1. Also applied to `TemporalMaxPooling`, which PyTorch did not change |
+| `HardShrink` and `HardTanh` pass a nan through | v0.4.1 | 0 and `max_val`. Also applied to the OpenMP branch of `HardTanh`, which PyTorch did not change |
+| `Col2Im` (`nn.Fold`) checks that the input has `kH*kW*planes` rows and as many blocks as the output size gives | v0.4.1 | no check; too few blocks read past the end of the input |
+| `Im2Col`, `Col2Im` reject a kernel larger than the padded input | v1.0.0 (`div_rtn`) | integer division rounds towards zero, so the size check passed. Done with an explicit check as in phase 3a. Also applied to `TemporalRowConvolution`, which PyTorch did not change |
+| linear upsampling (`SpatialUpSamplingBilinear`, `TemporalUpSamplingLinear`, `VolumetricUpSamplingTrilinear`): the same-size shortcut frees the contiguous copy | v0.4.1 | leak |
+| linear upsampling computes scale and source position in `accreal` | v0.4.1 | `float`, so double results were only float accurate |
+| `MSECriterion` sums in `accreal` | v0.4.1 | float sum: about 1% off for 4 million elements |
+| `error_index` initialised in the two max unpooling files | v0.4.1 | compiler warning only |
+| `SpatialLPPooling` with `pnorm` other than 2: gradient 0 for a window of zeros | v0.4.1 (`lp_pool2d`) | nan gradient. Done with a `zeroGradAtZero` field on the last `nn.Power`; models saved before keep the old behaviour |
+
+**Taken into `ravi-torch7-optim`**: `lbfgs` returns `x, f_hist, currentFuncEval` also when the starting point
+is already optimal (v0.4.1 made its early return consistent in the same way).
+
+**Looked at and not taken**
+
+* `SpatialUpSamplingNearest`, `TemporalUpSamplingNearest`, `VolumetricUpSamplingNearest` rewritten in v0.4.1
+  to take an output size (any scale, also downsampling). It is a new interface, drops input without a batch
+  dimension, and computes the source index in `float`, which is less exact than our integer division.
+  A candidate for a later feature, not a fix.
+* `BCECriterion` in v0.4.1 uses `log(x)` with a special case for 0 instead of `log(x + 1e-12)`. The gradient
+  was left with the old formula upstream, so loss and gradient would no longer match; not taken.
+* The v1.0.0 pooling output size (`pooling_shape.h`) uses integer division and so accepts a kernel larger
+  than the input, which our float computation rejects. Ours is kept.
+* `linspace` and `logspace` with 0 points, `meanall` of an empty tensor returning nan, `catArray` and
+  `indexSelect` changes: all belong to empty tensor support.
+* `int` to `int64_t` in `im2col` / `vol2col` and plane counts: only matters above 2^31 elements.
+* `gesdd` in place of `gesvd` for SVD (v1.0.0): another algorithm and interface.
+* The generator mutex in `randperm`: we have no generator mutex on purpose.
+* `multilabel_soft_margin_loss` in v1.0.0 divides the summed loss by the number of classes; with
+  `sizeAverage` our result is the same, without it ours stays the plain sum.
+* Transposed convolution default initialisation in v1.0.0 uses the output planes as fan in (a side effect
+  of moving to `kaiming_uniform_`); ours keeps the input planes.
+* `torch/legacy/nn`, `legacy/optim`, `torch/optim` and `torch/nn/init.py` have no other fix that applies:
+  the rest is the `reduction` encoding, serialisation of schedulers and Python-only attribute fixes.
+* Three upstream mistakes not to copy: `softmin` in v0.4.1 (`-input.softmax(dim)`), `poisson_nll_loss`
+  with `reduction='none'` in v1.0.0 (returns the sum), `AlphaDropout` with `p = 1` in v0.4.1.
+
+**Not compared**: the THNN files that v1.0.0 deleted when it moved the layers to ATen native code
+(`BatchNormalization`, `LookupTable`, the grid samplers, `PReLU`, `TemporalMaxPooling`, the older
+convolutions and others). Fixes hidden in those rewrites were not looked for.
+
+**Small features seen in v0.4.1 / v1.0.0 that would be easy to add later** (none done):
+`pos_weight` for `BCEWithLogitsCriterion`, `CELU`, `FeatureAlphaDropout`, `EmbeddingBag` mode `max`,
+batch normalisation with a cumulative average, `batchmean` for `DistKLDivCriterion`, `init.ones` / `init.zeros`,
+adaptive pooling that keeps one input size, nearest upsampling to any size (C work), grid sampling with
+`nearest` mode and reflection padding (C work), per-dimension `all` / `any` for `ByteTensor`.
+
+**New tests**: torch `erfc`, `cmaxcminValueNaN`, `normInfinity`, `copyNegativeToByte`, `multinomialInfinity`,
+`normalOnView`, `distSpecialNorms`, `multinomialNotEnoughCategories`, `rangeNotFinite` (192 to 201 tests);
+nn `MaxPoolingNaN`, `HardShrinkHardTanhNaN`, `FoldShapeCheck`, `MSECriterionFloatPrecision`,
+`UpSamplingLinearPrecision`, `KernelLargerThanInput`, `SpatialLPPoolingZeroWindow` (239 to 246 tests).
+The `normal`, `cmax`, `norm`, `dist`, `multinomial`, `MSECriterion`, max pooling and `SpatialLPPooling`
+faults were first reproduced on the unchanged `1.0-Beta9` install.
+
+**Results.** Before the push: Debian and Windows, each with Lua 5.5, Ravi and Ravi with the JIT on for
+every function: torch 201 tests and nn 246 tests, 0 failures; rnn 89; optim `test_lbfgs`, `test_lbfgs_w_ls`
+and `test_cg` give the same numbers as before. Then a level 3 run (full Suravi build from scratch, the
+complete test script, 28 synthetic and 15 real data examples) with the three new commits:
+
+| | Debian Lua 5.5 | Debian Ravi | Windows Lua 5.5 | Windows Ravi |
+|---|---|---|---|---|
+| build, tests, examples return codes | 0 | 0 | 0 | 0 |
+| `torch` (201) | pass | pass | flaky `logNormal` failed | pass |
+| `nn` (246), `rnn` (89), `torchx` (10), `image` (41), `test_lr_scheduler` (9) | pass | pass | pass | pass |
+| `autograd` (71) | 1 known error | 1 known error | 1 known error, flaky `Optimized_LessThan` failed | the same |
+| `test_qr` (37) | pass | pass | 4 known failures | 4 known failures |
+| cjson (105) | 10 known | 10 known | 14 known | 14 known |
+| Penlight | pass | pass | 2 known (`test-app`, `test-dir`) | 2 known |
+| synthetic examples | 28/28 | 28/28 | 28/28 | 28/28 |
+| real data examples | 15/15 | 15/15 | 15/15 | 15/15 |
+
+`Optimized_LessThan` failing on both Windows runs was checked: 24 more full autograd runs on Windows with
+Lua 5.5 had a failure 3 times with the new build and once with the unchanged `1.0-Beta9` install, so it is
+the flaky test of the list below and the baseline has it too.
 
 ### Phase 7 details
 

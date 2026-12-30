@@ -17,6 +17,8 @@ The following algorithms are provided:
   * [*Rprop*](#optim.rprop)
   * [*CMAES*](#optim.cmaes)
 
+The learning rate of these algorithms can be changed during training with a [learning rate scheduler](#optim.lr_scheduler).
+
 All these algorithms are designed to support batch optimization as well as stochastic optimization.
 It's up to the user to construct an objective function that represents the batch, mini-batch, or single sample on which to evaluate the objective.
 
@@ -207,6 +209,7 @@ Arguments:
   * `config.beta1`: first moment coefficient
   * `config.beta2`: second moment coefficient
   * `config.epsilon`: for numerical stability
+  * `config.amsgrad`: use the AMSGrad variant of [On the Convergence of Adam and Beyond](https://openreview.net/forum?id=ryQu7f-RZ): the step is divided by the largest second moment average seen so far (default `false`)
   * `state`: a table describing the state of the optimizer; after each call the state is modified
 
 Returns:
@@ -365,3 +368,50 @@ Returns:
   * `f`: a table of all function values:
    * `f[1]` is the value of the function before any optimization and
    * `f[#f]` is the final fully optimized value, at `x*`
+
+<a name='optim.lr_scheduler'></a>
+## Learning rate schedulers: optim.lr_scheduler
+
+A scheduler changes the `learningRate` field of the `config` table that is given to an optimiser.
+These are the schedulers of `torch.optim.lr_scheduler` of PyTorch.
+
+```lua
+config = {learningRate = 0.1, momentum = 0.9}
+scheduler = optim.lr_scheduler.StepLR(config, 30, 0.1)
+for epoch = 1, 100 do
+   scheduler:step()
+   -- train one epoch with optim.sgd(feval, x, config)
+end
+```
+
+`scheduler:step()` is called at the start of each epoch and returns the new rate. Epochs count from 0:
+the first call sets the rate of epoch 0, which is the initial rate. `scheduler:step(epoch)` sets the rate
+of a given epoch. Some optimisers have a `learningRateDecay` of their own, which is applied on top.
+
+  * `optim.lr_scheduler.StepLR(config, stepSize [, gamma])`: multiplies the rate by `gamma` (default 0.1)
+    every `stepSize` epochs.
+  * `optim.lr_scheduler.MultiStepLR(config, milestones [, gamma])`: multiplies the rate by `gamma` (default 0.1)
+    at each epoch of the increasing list `milestones`, for example `{30, 80}`.
+  * `optim.lr_scheduler.ExponentialLR(config, gamma)`: multiplies the rate by `gamma` every epoch.
+  * `optim.lr_scheduler.CosineAnnealingLR(config, tMax [, etaMin])`: follows half a cosine from the initial
+    rate down to `etaMin` (default 0) at epoch `tMax`.
+  * `optim.lr_scheduler.LambdaLR(config, f)`: the initial rate times `f(epoch)`.
+  * `optim.lr_scheduler.ReduceLROnPlateau(config [, options])`: multiplies the rate by `factor` when a measured
+    value has stopped improving. Call `scheduler:step(value)` *after* each epoch, for example with the
+    validation loss. `options` is a table with any of:
+    * `mode`: `'min'` (default) when lower is better, `'max'` when higher is better;
+    * `factor`: default 0.1;
+    * `patience`: default 10, the number of epochs without improvement that are accepted;
+    * `threshold`: default 1e-4, the least change that counts as an improvement;
+    * `thresholdMode`: `'rel'` (default, relative to the best value) or `'abs'`;
+    * `cooldown`: default 0, the number of epochs to wait after a reduction before counting again;
+    * `minLR`: default 0; `eps`: default 1e-8, a smaller reduction is not applied; `verbose`: default false.
+
+```lua
+config = {learningRate = 0.01}
+scheduler = optim.lr_scheduler.ReduceLROnPlateau(config, {patience = 5, factor = 0.5})
+for epoch = 1, 100 do
+   -- train with optim.adam(feval, x, config), then measure the validation loss
+   scheduler:step(validationLoss)
+end
+```

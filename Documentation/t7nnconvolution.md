@@ -10,6 +10,10 @@ A convolution is an integral that expresses the amount of overlap of one functio
     * [TemporalMaxPooling](#nn.TemporalMaxPooling) : a 1D max-pooling operation over an input sequence ;
     * [LookupTable](#nn.LookupTable) : a convolution of width `1`, commonly used for word embeddings ;
     * [TemporalRowConvolution](#nn.TemporalRowConvolution) : a row-oriented 1D convolution over an input sequence ;
+    * [TemporalReflectionPadding](#nn.TemporalReflectionPadding) : pads a sequence with the reflection of the input ;
+    * [TemporalReplicationPadding](#nn.TemporalReplicationPadding) : pads a sequence with the values at its ends ;
+    * [TemporalUpSamplingNearest](#nn.TemporalUpSamplingNearest) : a nearest neighbor upsampler for sequences ;
+    * [TemporalUpSamplingLinear](#nn.TemporalUpSamplingLinear) : a linear upsampler for sequences ;
   * [Spatial Modules](#nn.SpatialModules) apply to inputs with two-dimensional relationships (e.g. images):
     * [SpatialConvolution](#nn.SpatialConvolution) : a 2D convolution over an input image ;
     * [SpatialFullConvolution](#nn.SpatialFullConvolution) : a 2D full convolution over an input image ;
@@ -35,6 +39,9 @@ A convolution is an integral that expresses the amount of overlap of one functio
 a kernel for computing the weighted average in a neighborhood ;
     * [SpatialUpSamplingNearest](#nn.SpatialUpSamplingNearest): A simple nearest neighbor upsampler applied to every channel of the feature map.
     * [SpatialUpSamplingBilinear](#nn.SpatialUpSamplingBilinear): A simple bilinear upsampler applied to every channel of the feature map.
+    * [GridSampler](#nn.GridSampler): reads the input at the positions given by a grid, in 2D or 3D.
+    * [Unfold](#nn.Unfold): extracts the sliding blocks of an image.
+    * [Fold](#nn.Fold): puts sliding blocks back into an image.
   * [Volumetric Modules](#nn.VolumetricModules) apply to inputs with three-dimensional relationships (e.g. videos) :
     * [VolumetricConvolution](#nn.VolumetricConvolution) : a 3D convolution over an input video (a sequence of images) ;
     * [VolumetricFullConvolution](#nn.VolumetricFullConvolution) : a 3D full convolution over an input video (a sequence of images) ;
@@ -43,6 +50,8 @@ a kernel for computing the weighted average in a neighborhood ;
     * [VolumetricDilatedMaxPooling](#nn.VolumetricDilatedMaxPooling) : a 3D dilated max-pooling operation over an input video ;
     * [VolumetricFractionalMaxPooling](#nn.VolumetricFractionalMaxPooling) : a 3D fractional max-pooling operation over an input image ;
     * [VolumetricAveragePooling](#nn.VolumetricAveragePooling) : a 3D average-pooling operation over an input video.
+    * [VolumetricAdaptiveMaxPooling](#nn.VolumetricAdaptiveMaxPooling) : a 3D max-pooling operation with an output of fixed size ;
+    * [VolumetricAdaptiveAveragePooling](#nn.VolumetricAdaptiveAveragePooling) : a 3D average-pooling operation with an output of fixed size ;
     * [VolumetricMaxUnpooling](#nn.VolumetricMaxUnpooling) : a 3D max-unpooling operation.
     * [VolumetricReplicationPadding](#nn.VolumetricReplicationPadding) : Pads a volumetric feature map with the value at the edge of the input borders. ;
     * [UpSampling](#nn.UpSampling): Upsampling for either spatial or volumetric inputs using nearest neighbor or linear interpolation.   
@@ -385,6 +394,57 @@ The parameters are the following:
 
   More information about the layer can be found [here](http://www.cs.cmu.edu/~dyogatam/papers/wang+etal.iclrworkshop2016.pdf).
 
+
+<a name="nn.TemporalReflectionPadding"></a>
+### TemporalReflectionPadding ###
+
+```lua
+module = nn.TemporalReflectionPadding(padLeft [, padRight])
+```
+
+Pads the last dimension of the input with a reflection of the input, without repeating the edge element:
+`1 2 3 4` padded by 2 on the left and 1 on the right gives `3 2 1 2 3 4 3`.
+`padRight` defaults to `padLeft`. Each padding must be smaller than the width of the input.
+
+Unlike the other temporal modules, the four modules `TemporalReflectionPadding`, `TemporalReplicationPadding`,
+`TemporalUpSamplingNearest` and `TemporalUpSamplingLinear` work on the *last* dimension:
+the input is `nPlane x width`, or `batch x nPlane x width`.
+To use them on the `nFrame x frameSize` output of a [TemporalConvolution](#nn.TemporalConvolution),
+put a `nn.Transpose` before and after.
+
+<a name="nn.TemporalReplicationPadding"></a>
+### TemporalReplicationPadding ###
+
+```lua
+module = nn.TemporalReplicationPadding(padLeft [, padRight])
+```
+
+Pads the last dimension of the input by repeating the edge element:
+`1 2 3 4` padded by 2 on the left and 1 on the right gives `1 1 1 2 3 4 4`.
+The input is `nPlane x width`, or `batch x nPlane x width`.
+
+<a name="nn.TemporalUpSamplingNearest"></a>
+### TemporalUpSamplingNearest ###
+
+```lua
+module = nn.TemporalUpSamplingNearest(scale)
+```
+
+Repeats each element of the last dimension `scale` times: `owidth = width * scale`.
+The input is `nPlane x width`, or `batch x nPlane x width`.
+
+<a name="nn.TemporalUpSamplingLinear"></a>
+### TemporalUpSamplingLinear ###
+
+```lua
+module = nn.TemporalUpSamplingLinear(scale)
+module = nn.TemporalUpSamplingLinear({owidth=W})
+```
+
+Up-samples the last dimension with linear interpolation, to `width * scale` or to `W` elements.
+The input is `nPlane x width`, or `batch x nPlane x width`.
+As with [SpatialUpSamplingBilinear](#nn.SpatialUpSamplingBilinear), the first and last elements of input and
+output are lined up unless the field `alignCorners` is set to `false`.
 
 <a name="nn.SpatialModules"></a>
 ## Spatial Modules ##
@@ -984,6 +1044,8 @@ y_f =  -------------------------------------------------
 where `x_f` is the input at spatial locations `h,w` (not shown for simplicity) and feature map `f`,
 `l1` corresponds to `max(0,f-ceil(size/2))` and `l2` to `min(F, f-ceil(size/2) + size)`. Here, `F`
 is the number of feature maps.
+For an odd `size` the window is centred on `f`. For an even `size` it has one more feature map
+after `f` than before it: `size = 4` uses the maps `f-1` to `f+2`.
 More information can be found [here](https://code.google.com/p/cuda-convnet2/wiki/LayerParams#Local_response_normalization_layer_%28across_maps%29).
 
 <a name="nn.SpatialBatchNormalization"></a>
@@ -1027,6 +1089,75 @@ C = model:forward(A)  -- C will be of size `b x m x h x w`
 model = nn.SpatialBatchNormalization(m, nil, nil, false)
 A = torch.randn(b, m, h, w)
 C = model:forward(A)  -- C will be of size `b x m x h x w`
+```
+
+<a name="nn.GridSampler"></a>
+### GridSampler ###
+
+```lua
+module = nn.GridSampler([paddingMode])
+```
+
+Reads an input at the positions given by a grid, interpolating between the nearest pixels.
+With a grid computed by another part of the network this gives a layer that can move, scale or warp
+its input (a spatial transformer).
+
+The input of the module is a table `{input, grid}`:
+
+  * 2D: `input` is `batch x nPlane x height x width` and `grid` is `batch x oheight x owidth x 2`;
+  * 3D: `input` is `batch x nPlane x depth x height x width` and `grid` is `batch x odepth x oheight x owidth x 3`.
+
+The output is `batch x nPlane x oheight x owidth` (or with `odepth`).
+Each grid element holds the position `(x, y)` or `(x, y, z)` to read, between `-1` and `1`:
+`-1` is the centre of the first pixel along that dimension and `1` the centre of the last one.
+
+`paddingMode` says what a position outside the input reads: `'zeros'` (the default) for 0,
+or `'border'` for the value of the nearest edge pixel.
+
+`backward` returns a table `{gradInput, gradGrid}`.
+
+```lua
+input = torch.rand(1, 3, 4, 5)
+grid = torch.Tensor(1, 4, 5, 2)
+for y = 1, 4 do
+   for x = 1, 5 do
+      grid[1][y][x][1] = -1 + 2 * (x - 1) / 4   -- x
+      grid[1][y][x][2] = -1 + 2 * (y - 1) / 3   -- y
+   end
+end
+output = nn.GridSampler():forward({input, grid})   -- the input itself
+```
+
+<a name="nn.Unfold"></a>
+### Unfold ###
+
+```lua
+module = nn.Unfold(kW, kH [, dW, dH, padW, padH, dilationW, dilationH])
+```
+
+Extracts the sliding blocks of an image: the blocks that a
+[SpatialDilatedConvolution](#nn.SpatialDilatedConvolution) with the same parameters multiplies with its kernel.
+The input is `nPlane x height x width` or `batch x nPlane x height x width`.
+The output is `[batch x] (nPlane * kH * kW) x L`, where `L` is the number of blocks, `oheight * owidth` of the
+convolution. Column `l` holds block `l`: plane after plane, and each plane row after row.
+
+Defaults: step `dW = dH = 1`, padding `padW = 0` and `padH = padW`, dilation 1.
+
+<a name="nn.Fold"></a>
+### Fold ###
+
+```lua
+module = nn.Fold(oW, oH, kW, kH [, dW, dH, padW, padH, dilationW, dilationH])
+```
+
+The reverse of [Unfold](#nn.Unfold): puts blocks back into an image of `oH x oW`.
+The input is `[batch x] (nPlane * kH * kW) x L` and the output `[batch x] nPlane x oH x oW`.
+Where blocks overlap, their values are added, so `Fold` undoes `Unfold` only when the blocks do not overlap.
+
+```lua
+input = torch.rand(3, 4, 6)
+blocks = nn.Unfold(3, 2, 3, 2):forward(input)       -- 18 x 4
+same = nn.Fold(6, 4, 3, 2, 3, 2):forward(blocks)    -- equal to input
 ```
 
 <a name="nn.VolumetricModules"></a>
@@ -1227,12 +1358,40 @@ ratios are numbers between (0, 1) exclusive
 ### VolumetricAveragePooling ###
 
 ```lua
-module = nn.VolumetricAveragePooling(kT, kW, kH [, dT, dW, dH])
+module = nn.VolumetricAveragePooling(kT, kW, kH [, dT, dW, dH, padT, padW, padH])
 ```
 
 Applies 3D average-pooling operation in `kTxkWxkH` regions by step size
 `dTxdWxdH` steps. The number of output features is equal to the number of
 input planes / dT.
+
+`padT`, `padW` and `padH` (default 0) pad the input with zeros on both sides of each dimension;
+each must be at most half the kernel size.
+As with [SpatialAveragePooling](#nn.SpatialAveragePooling), `:ceil()` and `:floor()` choose how the
+output size is rounded (floor by default), and `:setCountExcludePad()` and `:setCountIncludePad()`
+choose whether the padding counts in the average (it does by default).
+
+<a name="nn.VolumetricAdaptiveMaxPooling"></a>
+### VolumetricAdaptiveMaxPooling ###
+
+```lua
+module = nn.VolumetricAdaptiveMaxPooling(T, W, H)
+```
+
+Applies 3D max-pooling to an input of any size, giving an output of `T x H x W` for each plane.
+The pooling regions are worked out from the size of the input, as in
+[SpatialAdaptiveMaxPooling](#nn.SpatialAdaptiveMaxPooling).
+The input is `nPlane x time x height x width`, or the same with a batch dimension first.
+
+<a name="nn.VolumetricAdaptiveAveragePooling"></a>
+### VolumetricAdaptiveAveragePooling ###
+
+```lua
+module = nn.VolumetricAdaptiveAveragePooling(T, W, H)
+```
+
+Applies 3D average-pooling to an input of any size, giving an output of `T x H x W` for each plane.
+`nn.VolumetricAdaptiveAveragePooling(1, 1, 1)` gives the mean of each plane.
 
 <a name="nn.VolumetricMaxUnpooling"></a>
 ### VolumetricMaxUnpooling ###

@@ -36,6 +36,10 @@ cd ravi-torch7-nn
 ravi -ltorch -lnn -e "nn.test()"
 cd ..
 
+cd ravi-torch7-optim\test
+ravi test_lr_scheduler.lua
+cd ..\..
+
 cd ravi-torch7-autograd\test
 ravi test.lua
 cd ..\..

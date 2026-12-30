@@ -20,6 +20,28 @@ The plan and progress are in [torch7-modernisation.md](torch7-modernisation.md).
   `backward` takes an optional `gradOutput`. `SpatialClassNLLCriterion` takes an `ignoreIndex`.
 * nn: `SoftMax`, `LogSoftMax` and `SoftMin` take the dimension to normalise over.
 * nn: `ELU` has a `scale` field; `SpatialUpSamplingBilinear` and `UpSampling` have an `alignCorners` field.
+* nn: new modules for the layers that are new in the PyTorch v0.4.0 C library: `TemporalReflectionPadding`,
+  `TemporalReplicationPadding`, `TemporalUpSamplingNearest`, `TemporalUpSamplingLinear`,
+  `VolumetricAdaptiveMaxPooling`, `VolumetricAdaptiveAveragePooling`, `GridSampler` (2D and 3D), `Unfold` and `Fold`.
+* nn: new modules written in Lua after `torch.nn`: `SELU`, `AlphaDropout`, `GroupNormalization`,
+  `InstanceNormalization`, `EmbeddingBag`, `BCEWithLogitsCriterion`, `PoissonNLLCriterion`,
+  `TripletMarginCriterion`, and the weight initialisation functions `nn.init`.
+* nn: `VolumetricAveragePooling` takes padding and has `ceil()`, `floor()`, `setCountIncludePad()` and `setCountExcludePad()`.
+* nn fixes, found by reading PyTorch's `torch/legacy/nn`:
+  * `nn.LeakyReLU(true)` now works in place.
+  * `View`, `Squeeze`, `Unsqueeze`, `Add`, `DotProduct`, `CosineDistance`, `MV` and `MixtureTable` accept a
+    `gradOutput` that is not contiguous.
+  * `SpatialFullConvolution` and `VolumetricFullConvolution` accept a tensor input after a table input.
+  * `SpatialCrossMapLRN` works with an even size.
+  * `accGradParameters` honours `scale` in `Bilinear`, `Cosine` and `WeightedEuclidean`; `DepthConcat:backward` passes it on.
+  * `AddConstant` in place with a tensor constant restores a 2D input; `Dropout` with stochastic inference masks
+    the gradient in evaluation mode; `PairwiseDistance` rejects a norm that is not a whole number.
+  * `type()` without argument on `LookupTable`, `Normalize` and `NarrowTable` returns the type.
+* optim: `optim.lr_scheduler` has the learning rate schedulers `StepLR`, `MultiStepLR`, `ExponentialLR`,
+  `CosineAnnealingLR`, `LambdaLR` and `ReduceLROnPlateau`; `optim.adam` has the `amsgrad` option.
+* optim fixes: `optim.cg` retries once after a failed line search instead of stopping; `optim.sgd` raises an
+  error when both `weightDecay` and `weightDecays` are given; `optim.lbfgs` no longer writes a global variable.
+* `run_tests` scripts run the new optim test `test_lr_scheduler.lua`.
 
 ## December 2026
 

@@ -552,6 +552,25 @@ gnuplot.grid(true)
 The module has a `scale` field (default 1) that multiplies the output: `f(x) = scale * ELU(x)`.
 With `alpha = 1.6732632423543772` and `scale = 1.0507009873554805` this is the SELU function.
 
+<a name="nn.SELU"></a>
+## SELU ##
+
+```lua
+module = nn.SELU([inplace])
+```
+
+Applies the scaled exponential linear unit of
+[Self-Normalizing Neural Networks](https://arxiv.org/abs/1706.02515):
+
+`f(x) = scale * (max(0, x) + min(0, alpha * (exp(x) - 1)))`
+
+with the fixed values `alpha = 1.6732632423543772` and `scale = 1.0507009873554805`.
+With these values an input with mean 0 and standard deviation 1 gives an output with about the same
+mean and standard deviation, so deep stacks of `Linear` and `SELU` keep their activations normalised
+without batch normalisation. For dropout in such a network use [AlphaDropout](t7nnsimple.md#nn.AlphaDropout).
+
+`nn.SELU` is an [ELU](#nn.ELU) with these two constants.
+
 <a name="nn.LeakyReLU"></a>
 ## LeakyReLU ##
 

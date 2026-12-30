@@ -6,6 +6,7 @@ target, they compute a gradient according to a given loss function.
 
   * Classification criterions:
     * [`BCECriterion`](#nn.BCECriterion): binary cross-entropy for [`Sigmoid`](t7nntransfer.md#nn.Sigmoid) (two-class version of [`ClassNLLCriterion`](#nn.ClassNLLCriterion));
+    * [`BCEWithLogitsCriterion`](#nn.BCEWithLogitsCriterion): binary cross-entropy on values before the sigmoid;
     * [`ClassNLLCriterion`](#nn.ClassNLLCriterion): negative log-likelihood for [`LogSoftMax`](t7nntransfer.md#nn.LogSoftMax) (multi-class);
     * [`CrossEntropyCriterion`](#nn.CrossEntropyCriterion): combines [`LogSoftMax`](t7nntransfer.md#nn.LogSoftMax) and [`ClassNLLCriterion`](#nn.ClassNLLCriterion);
     * [`ClassSimplexCriterion`](#nn.ClassSimplexCriterion): A simplex embedding criterion for classification.
@@ -20,11 +21,13 @@ target, they compute a gradient according to a given loss function.
     * [`MSECriterion`](#nn.MSECriterion): mean square error (a classic);
     * [`SpatialAutoCropMSECriterion`](#nn.SpatialAutoCropMSECriterion): Spatial mean square error when the input is spatially smaller than the target, by only comparing their spatial overlap;
     * [`DistKLDivCriterion`](#nn.DistKLDivCriterion): Kullback–Leibler divergence (for fitting continuous probability distributions);
+    * [`PoissonNLLCriterion`](#nn.PoissonNLLCriterion): negative log likelihood of counts with a Poisson distribution;
   * Embedding criterions (measuring whether two inputs are similar or dissimilar):
     * [`HingeEmbeddingCriterion`](#nn.HingeEmbeddingCriterion): takes a distance as input;
     * [`L1HingeEmbeddingCriterion`](#nn.L1HingeEmbeddingCriterion): L1 distance between two inputs;
     * [`CosineEmbeddingCriterion`](#nn.CosineEmbeddingCriterion): cosine distance between two inputs;
     * [`DistanceRatioCriterion`](#nn.DistanceRatioCriterion): Probabilistic criterion for training siamese model with triplets.
+    * [`TripletMarginCriterion`](#nn.TripletMarginCriterion): triplet loss on an anchor, a positive and a negative input;
   * Miscelaneus criterions:
     * [`MultiCriterion`](#nn.MultiCriterion) : a weighted sum of other criterions each applied to the same input and target;
     * [`ParallelCriterion`](#nn.ParallelCriterion) : a weighted sum of other criterions each applied to a different input and target;
@@ -924,3 +927,65 @@ fed through an optional `inputModule` and `targetModule` before being passed to 
 
 When `castTarget = true` (the default), the `targetModule` is cast along with the `inputModule` and
 `criterion`. Otherwise, the `targetModule` isn't.
+
+<a name="nn.BCEWithLogitsCriterion"></a>
+## BCEWithLogitsCriterion ##
+
+```lua
+criterion = nn.BCEWithLogitsCriterion([weights] [, sizeAverage])
+```
+
+Binary cross entropy on values *before* the sigmoid. It is the loss of [`Sigmoid`](t7nntransfer.md#nn.Sigmoid)
+followed by [`BCECriterion`](#nn.BCECriterion), computed in one step:
+
+```lua
+loss(x, t) = max(x, 0) - x * t + log(1 + exp(-|x|))
+```
+
+This form does not lose precision for large positive or negative inputs, where the sigmoid is 0 or 1 and
+`BCECriterion` has to clamp its logarithm. `weights` is a 1D tensor with a weight for each element of a sample,
+or a tensor of the size of the input. The losses are averaged over the elements unless `sizeAverage` is `false`.
+With the field `reduce` set to `false` the output is the tensor of the losses of the elements.
+
+<a name="nn.PoissonNLLCriterion"></a>
+## PoissonNLLCriterion ##
+
+```lua
+criterion = nn.PoissonNLLCriterion([logInput] [, full] [, sizeAverage] [, eps])
+```
+
+The negative log likelihood of targets (counts) that follow a Poisson distribution whose rate is predicted by the input.
+
+  * `logInput = true` (the default): the input is the logarithm of the rate, `loss = exp(input) - target * input`;
+  * `logInput = false`: the input is the rate, `loss = input - target * log(input + eps)`, with `eps = 1e-8` by default.
+
+The term `log(target!)`, which does not depend on the input, is left out. With `full = true` its Stirling
+approximation `target * log(target) - target + 0.5 * log(2 * pi * target)` is added for targets above 1.
+The losses are averaged over the elements unless `sizeAverage` is `false`.
+With the field `reduce` set to `false` the output is the tensor of the losses of the elements.
+
+<a name="nn.TripletMarginCriterion"></a>
+## TripletMarginCriterion ##
+
+```lua
+criterion = nn.TripletMarginCriterion([margin] [, p] [, eps] [, swap] [, sizeAverage])
+```
+
+The triplet loss. The input is a table `{anchor, positive, negative}` of three `batch x size` tensors (or three 1D tensors),
+and there is no target. For each sample
+
+```lua
+loss = max(d(anchor, positive) - d(anchor, negative) + margin, 0)
+```
+
+where `d(a, b)` is the `p`-norm of `a - b + eps`. Defaults: `margin = 1`, `p = 2`, `eps = 1e-6`.
+The loss is 0 once the negative is further from the anchor than the positive by at least `margin`.
+With `swap = true`, `d(anchor, negative)` is replaced by `d(positive, negative)` when that is smaller.
+The losses are averaged over the samples unless `sizeAverage` is `false`.
+With the field `reduce` set to `false` the output is the tensor of the losses of the samples.
+
+```lua
+criterion = nn.TripletMarginCriterion()
+loss = criterion:forward({anchor, positive, negative})
+grads = criterion:backward({anchor, positive, negative})   -- a table of three tensors
+```

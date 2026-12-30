@@ -53,6 +53,11 @@ Simple Modules are used for various tasks like adapting Tensor methods and provi
     * [Dropout](#nn.Dropout) : masks parts of the `input` using binary samples from a [bernoulli](http://en.wikipedia.org/wiki/Bernoulli_distribution) distribution ;
     * [SpatialDropout](#nn.SpatialDropout) : same as Dropout but for spatial inputs where adjacent pixels are strongly correlated ;
     * [VolumetricDropout](#nn.VolumetricDropout) : same as Dropout but for volumetric inputs where adjacent voxels are strongly correlated ;
+    * [AlphaDropout](#nn.AlphaDropout) : dropout that keeps the mean and standard deviation, for networks with `SELU` ;
+    * [GroupNormalization](#nn.GroupNormalization) : mean/std normalization over groups of channels of each sample ;
+    * [InstanceNormalization](#nn.InstanceNormalization) : mean/std normalization of each channel of each sample ;
+    * [EmbeddingBag](#nn.EmbeddingBag) : the sum or the mean of the embeddings of bags of indices ;
+    * [nn.init](#nn.init) : weight initialisation functions ;
     * [Padding](#nn.Padding) : adds padding to a dimension ;
     * [L1Penalty](#nn.L1Penalty) : adds an L1 penalty to an input (for sparsity) ;
     * [GradientReversal](#nn.GradientReversal) : reverses the gradient (to maximize an objective function) ;
@@ -1925,3 +1930,119 @@ print(module:forward(input))
  3
 [torch.DoubleTensor of size 3]
 ```
+
+<a name="nn.AlphaDropout"></a>
+## AlphaDropout ##
+
+```lua
+module = nn.AlphaDropout([p])
+```
+
+Dropout for networks that use [SELU](t7nntransfer.md#nn.SELU). During training each element is dropped with
+probability `p` (default 0.5). A dropped element is not set to 0 but to the negative saturation value of
+`SELU`, and the output is then scaled and shifted, so that an input with mean 0 and standard deviation 1
+keeps them. In evaluation mode the module does nothing.
+
+<a name="nn.GroupNormalization"></a>
+## GroupNormalization ##
+
+```lua
+module = nn.GroupNormalization(nGroups, nChannels [, eps] [, affine])
+```
+
+[Group Normalization](https://arxiv.org/abs/1803.08494). The input is `batch x nChannels x ...`, with any
+number of further dimensions. The channels are split into `nGroups` groups (`nChannels` must be a multiple
+of `nGroups`), and each group of each sample is normalised to mean 0 and standard deviation 1 over its
+channels and positions:
+
+`y = (x - mean) / sqrt(var + eps)`, with `eps = 1e-5` by default.
+
+Unlike [BatchNormalization](#nn.BatchNormalization) the statistics never come from other samples: the
+module behaves the same in training and evaluation, keeps no running averages, and works with a batch of 1.
+
+With `affine` (the default) each channel then has a learned `weight` (initially 1) and `bias` (initially 0).
+`nn.GroupNormalization(1, nChannels)` normalises each sample as a whole.
+
+```lua
+model = nn.Sequential()
+model:add(nn.SpatialConvolution(3, 32, 3, 3))
+model:add(nn.GroupNormalization(8, 32))
+model:add(nn.ReLU())
+```
+
+<a name="nn.InstanceNormalization"></a>
+## InstanceNormalization ##
+
+```lua
+module = nn.InstanceNormalization(nChannels [, eps] [, affine])
+```
+
+[Instance Normalization](https://arxiv.org/abs/1607.08022): each channel of each sample is normalised to
+mean 0 and standard deviation 1 over its positions. The input is `batch x nChannels x ...`.
+It is a [GroupNormalization](#nn.GroupNormalization) with one group for each channel. As in PyTorch
+there is no learned `weight` and `bias` unless `affine` is `true`.
+
+<a name="nn.EmbeddingBag"></a>
+## EmbeddingBag ##
+
+```lua
+module = nn.EmbeddingBag(nIndex, nOutput [, mode])
+```
+
+Looks up the embeddings of bags of indices, as [LookupTable](t7nnconvolution.md#nn.LookupTable) does, and gives the
+sum or the mean of each bag. `mode` is `'mean'` (the default) or `'sum'`. The `weight` is `nIndex x nOutput`.
+
+The input is either
+
+  * a `LongTensor` of `batch x bagSize`, where each row is a bag; or
+  * a table `{indices, offsets}` of two 1D `LongTensor`s, for bags of different sizes:
+    bag `i` is made of `indices[offsets[i]]` up to `indices[offsets[i+1] - 1]`, and the last bag goes to
+    the end of `indices`. `offsets[1]` is 1. An empty bag gives zeros.
+
+The output is `nBag x nOutput`.
+
+```lua
+module = nn.EmbeddingBag(10, 3, 'sum')
+-- two bags of three indices
+output = module:forward(torch.LongTensor{{1, 2, 4}, {4, 3, 9}})
+-- the bags {1, 2, 4, 5} and {4, 3, 2, 9}
+output = module:forward({torch.LongTensor{1, 2, 4, 5, 4, 3, 2, 9}, torch.LongTensor{1, 5}})
+```
+
+<a name="nn.init"></a>
+## Weight initialisation: nn.init ##
+
+The functions of the table `nn.init` fill a tensor in place and return it. They are the functions of
+`torch.nn.init` of PyTorch.
+
+```lua
+conv = nn.SpatialConvolution(3, 16, 5, 5)
+nn.init.kaimingNormal(conv.weight, 0, 'fan_in', 'relu')
+nn.init.constant(conv.bias, 0)
+```
+
+  * `nn.init.uniform(tensor [, a, b])`: uniform between `a` and `b` (default 0 and 1).
+  * `nn.init.normal(tensor [, mean, std])`: normal distribution (default mean 0, standard deviation 1).
+  * `nn.init.constant(tensor, value)`.
+  * `nn.init.eye(tensor)`: the identity matrix, for a 2D tensor.
+  * `nn.init.dirac(tensor)`: for the 3D, 4D or 5D weight of a convolution: the convolution then copies
+    its input planes to the output.
+  * `nn.init.xavierUniform(tensor [, gain])`: uniform between `-a` and `a` with
+    `a = gain * sqrt(6 / (fanIn + fanOut))` (Glorot and Bengio, 2010).
+  * `nn.init.xavierNormal(tensor [, gain])`: normal with standard deviation `gain * sqrt(2 / (fanIn + fanOut))`.
+  * `nn.init.kaimingUniform(tensor [, a, mode, nonlinearity])`: uniform between `-bound` and `bound` with
+    `bound = gain * sqrt(3 / fan)` (He et al., 2015). `a` is the negative slope of the rectifier that follows
+    (default 0), `mode` is `'fan_in'` (default) or `'fan_out'`, `nonlinearity` is `'leaky_relu'` (default) or `'relu'`.
+  * `nn.init.kaimingNormal(tensor [, a, mode, nonlinearity])`: normal with standard deviation `gain / sqrt(fan)`.
+  * `nn.init.orthogonal(tensor [, gain])`: a (semi) orthogonal matrix (Saxe et al., 2013); a tensor with more
+    than 2 dimensions is taken as `size(1)` rows.
+  * `nn.init.sparse(tensor, sparsity [, std])`: a 2D tensor where the fraction `sparsity` of each column is 0
+    and the rest is normal with standard deviation `std` (default 0.01).
+  * `nn.init.calculateGain(nonlinearity [, param])`: the recommended gain: 1 for `'linear'`, `'conv1d'`,
+    `'conv2d'`, `'conv3d'`, the `'conv_transpose'` variants and `'sigmoid'`; 5/3 for `'tanh'`; `sqrt(2)` for `'relu'`;
+    `sqrt(2 / (1 + slope^2))` for `'leaky_relu'` (`param` is the slope, 0.01 by default).
+  * `nn.init.calculateFanInAndFanOut(tensor)`: returns `fanIn, fanOut` for a weight of
+    `outputs x inputs [x kernel sizes]`.
+
+The weight of `nn.Linear` and of the convolutions that hold a weight of `outputs x inputs x ...` can be passed
+as it is. `SpatialFullConvolution` holds its weight as `inputs x outputs x ...`, so its fan in and fan out are swapped.

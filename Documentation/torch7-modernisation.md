@@ -19,8 +19,8 @@ extending them. We want to bring those fixes and additions back to Lua, as far a
 | Upstream nn | `https://github.com/torch/nn` | `8726825` (2 Oct 2017) |
 | Upstream optim | `https://github.com/torch/optim` | `a5ceed7` (27 Nov 2017) |
 | Our torch7 | `ravi-torch7`, branch `ravi-distro-aten` | `9f70204` |
-| Our nn | `ravi-torch7-nn`, branch `ravi-distro` | `a322a4a` |
-| Our optim | `ravi-torch7-optim`, branch `ravi-distro` | `0d838a1` |
+| Our nn | `ravi-torch7-nn`, branch `ravi-distro` | `a322a4a` at the survey; `a83d96e` after phase 5 |
+| Our optim | `ravi-torch7-optim`, branch `ravi-distro` | `0d838a1` at the survey; `93f5f03` after phase 5 |
 
 v0.4.0 is the chosen target because it is about the last PyTorch release where `TH` and `THNN` still
 have the Torch7 layout (`generic/` files and macros) and can be compared file by file. After it,
@@ -185,10 +185,11 @@ never in the Suravi submodule folders. Suravi's submodule pointers move at the e
 | 2 (done) | Expose the TH functions of section 3 to Lua, with tests and docs | small - medium |
 | 3a (done) | THNN files with unchanged interface: review and take the fixes | medium |
 | 3b (done) | THNN signature changes (`reduce`, `dim`) with binding and Lua modules; old Lua calls keep working through defaults | medium |
-| 3c | New THNN functions with new Lua modules, tests and docs | medium |
-| 4 | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
-| 5 | New Lua modules from section 6, in order of usefulness | open ended |
+| 3c (done) | New THNN functions with new Lua modules, tests and docs | medium |
+| 4 (done) | Read `torch/legacy/nn` and `legacy/optim` against the Lua for behaviour fixes | medium |
+| 5 (done) | New Lua modules from section 6, in order of usefulness; what was left out and why is in the phase 5 details | open ended |
 | 6 | Look at v0.4.1 and v1.0 for individual fixes worth taking by hand | open ended |
+| 7 | Add the `rnn` package and `torchx` (see "Next: the rnn package") | medium |
 
 Rules for the port:
 
@@ -247,6 +248,10 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 1 + 2 | Level 3 run: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). All results equal the `1.0-Beta9` baseline; the only extra failures were single runs of the flaky tests listed below. The luv tests were not run (luv does not use torch). Suravi's `ravi-torch7` pointer moved | Suravi: `ravi-torch7` at `2fc7921` |
 | 30 Dec 2026 | 3a | THNN fixes for the 17 files listed as "changed bodies only" (details below). Tested: Debian Lua 5.5 and Ravi (nn 216 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 216). The new tests fail on the `1.0-Beta9` library, as intended. Suravi's `ravi-torch7-nn` pointer is not moved yet; that follows the next full run | ravi-torch7-nn `4c5e680` |
 | 30 Dec 2026 | 3b | THNN signature changes with binding, Lua modules, tests and docs (details below). Tested: Debian Lua 5.5 and Ravi (nn 222 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 222). Suravi's `ravi-torch7-nn` pointer is not moved yet | ravi-torch7-nn `3a17403` |
+| 30 Dec 2026 | 3c | The nine THNN layers that are new in v0.4.0, with nine Lua modules, tests and docs (details below). Tested: Debian Lua 5.5 and Ravi (nn 227 tests, also Ravi JIT; image 41; autograd baseline; 28 examples), Windows Lua 5.5 and Ravi (nn 227) | `ravi-torch7-nn` `e27a19a` |
+| 30 Dec 2026 | 3 | Level 3 run with `ravi-torch7-nn` `e27a19a`: full Suravi build from scratch and complete test script, 28 synthetic and 15 real data examples, on Debian and Windows, each with Lua 5.5 and with Ravi (examples in JIT auto mode). Results equal the `1.0-Beta9` baseline with nn at 227 tests, 0 failures on all four. One real data example (`cifar-linear`) was reported as failed on Windows with Ravi; it is a fault of the example runner that the baseline has too (see "Known issues of the test tools") | - |
+| 30 Dec 2026 | 4 | Behaviour fixes from reading `torch/legacy/nn` and `legacy/optim` against the Lua (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 230 tests), optim test scripts give the baseline numbers | `ravi-torch7-nn` `2b867f8`, `ravi-torch7-optim` `93f5f03` |
+| 30 Dec 2026 | 5 | New Lua modules from `torch.nn` and `torch.optim` (details below). Tested: Debian Lua 5.5, Ravi and Ravi JIT (nn 239 tests; image 41; autograd baseline; 28 examples; optim `test_lr_scheduler.lua` 9 tests), Windows Lua 5.5 and Ravi (nn 239; optim tests). Suravi's `ravi-torch7-nn` and `ravi-torch7-optim` pointers moved; `run_tests` scripts now run the optim scheduler test | `ravi-torch7-nn` `a83d96e`, `ravi-torch7-optim` `93f5f03`; Suravi: pointers at these |
 
 ### Phase 3a details
 
@@ -330,6 +335,147 @@ Behaviour notes:
 
 New nn tests: `Criterion_reduceFalse_elementwise`, `Criterion_reduceFalse_perSample`,
 `SpatialClassNLLCriterion_reduceAndIgnoreIndex`, `SoftMax_dim`, `ELU_scale`, `UpSampling_alignCorners`.
+
+### Phase 3c details
+
+C library: `TemporalReflectionPadding`, `TemporalReplicationPadding`, `TemporalUpSamplingNearest`,
+`TemporalUpSamplingLinear`, `VolumetricAdaptiveAveragePooling`, `VolumetricAdaptiveMaxPooling`,
+`VolumetricGridSamplerBilinear`, `Im2Col` and `Col2Im` were copied unchanged. `init.c` and `THNN.h`
+are now the v0.4.0 files plus `SpatialDepthWiseConvolution`, which PyTorch dropped and we keep.
+`SpatialFullDilatedConvolution.c` is the v0.4.0 file again: its `im2col` helpers come from `Col2Im.c`.
+The only differences from v0.4.0 left in `lib/THNN/generic` are `%lld` in error messages, the
+kernel size check in the two dilated convolutions and OpenMP off in `FeatureLPPooling`.
+
+Lua modules (all new):
+
+| Module | C functions |
+|---|---|
+| `nn.TemporalReflectionPadding(padL [, padR])`, `nn.TemporalReplicationPadding(padL [, padR])` | same names |
+| `nn.TemporalUpSamplingNearest(scale)`, `nn.TemporalUpSamplingLinear(scale or {owidth=W})` | same names |
+| `nn.VolumetricAdaptiveMaxPooling(T, W, H)`, `nn.VolumetricAdaptiveAveragePooling(T, W, H)` | same names |
+| `nn.GridSampler([paddingMode])`, input `{input, grid}` | `SpatialGridSamplerBilinear` (4D) and `VolumetricGridSamplerBilinear` (5D) |
+| `nn.Unfold(kW, kH [, dW, dH, padW, padH, dilationW, dilationH])` | `Im2Col` |
+| `nn.Fold(oW, oH, kW, kH [, ...])` | `Col2Im` |
+
+The four new temporal modules work on the last dimension (`nPlane x width`), as the C code does,
+unlike the older temporal modules (`nFrame x frameSize`). The docs say so.
+
+Two faults of the v0.4.0 C code are worked around in Lua, not in C, to keep the C files equal to v0.4.0:
+
+* `Im2Col` and `Col2Im` resize an input without batch dimension in place and do not put it back.
+  `nn.Unfold` and `nn.Fold` add a batch dimension of 1 themselves.
+* `TemporalUpSamplingNearest_updateGradInput` only accepts a 3D `gradOutput`. The module views a
+  2D input as a batch of 1.
+
+New nn tests: `TemporalPadding`, `TemporalUpSampling`, `VolumetricAdaptivePooling`, `GridSampler`, `UnfoldFold`.
+
+### Phase 4 details
+
+All 144 modules of `torch/legacy/nn` and the 11 optimisers of `torch/legacy/optim` at v0.4.0 were read
+against the Lua files. Most differences are Python-only plumbing, or bugs in the Python translation
+where the Lua is right. What was taken:
+
+| Module | Fix |
+|---|---|
+| `LeakyReLU` | `nn.LeakyReLU(true)` did not turn on in-place (a `local` shadowed the argument) |
+| `View`, `Squeeze`, `Unsqueeze`, `Add`, `DotProduct`, `CosineDistance`, `MV`, `MixtureTable` | `backward` failed on a `gradOutput` that is not contiguous |
+| `SpatialFullConvolution`, `VolumetricFullConvolution` | `backward` with a tensor input failed after a call with a table input |
+| `VolumetricAveragePooling` | takes `padT, padW, padH`; `ceil()`, `floor()`, `setCountIncludePad()`, `setCountExcludePad()` |
+| `PairwiseDistance` | rejects a norm that is not a whole number (its gradient was wrong for it) |
+| `LookupTable`, `Normalize`, `NarrowTable` | `type()` without argument returns the type and does not reset state |
+| `FlattenTable`, `WeightedEuclidean` | a check of the wrong variable; a buffer that aliased another |
+| `optim.cg` | after a failed line search it always stopped: `ls_failed` was the number 0, which is true in Lua. It now retries once with steepest descent, as the original `minimize.m` does |
+| `optim.sgd` | error when both `weightDecay` and `weightDecays` are given (the second was ignored) |
+| `optim.lbfgs` | no longer writes the global `r` |
+
+Bugs found on the way that Python has too, or that are in Lua-only code:
+
+| Module | Fix |
+|---|---|
+| `SpatialCrossMapLRN` | an even `size` used fractional indexes. The window is now `size` maps, one more after the map than before it, as in Caffe and the CUDA code. (The Python rounding gives a forward and backward that disagree) |
+| `Bilinear`, `Cosine`, `WeightedEuclidean` (1D) | `accGradParameters` ignored `scale` |
+| `DepthConcat` | `backward` did not pass `scale` to its modules |
+| `Cosine` | 1D `accGradParameters` failed on a new module |
+| `CosineEmbeddingCriterion` | `backward` used an undefined variable when `y` is a number |
+| `AddConstant` | in place with a tensor constant did not restore a 2D input |
+| `Dropout` | with stochastic inference the gradient was not masked in evaluation mode |
+
+Differences seen and deliberately left alone, because changing them would change results for existing Lua code:
+
+* Defaults: `MarginRankingCriterion` margin (1 in Lua, 0 in Python); `Threshold` threshold (1e-6 / 0);
+  `SpatialFullConvolution` `padH` (0 / `padW`); `SpatialDilatedConvolution` second dilation (1 / the first).
+* `PairwiseDistance` and `L1HingeEmbeddingCriterion` with p = 1: where the inputs are equal Lua picks a
+  random sign for the gradient, Python gives 0.
+* `BatchNormalization` in training with a batch of one: Lua uses the running statistics (a deliberate guard).
+* `optim.lbfgs`: Lua checks the descent direction before the step, Python after it.
+* Constructor conveniences Python has (`sizeAverage` as an argument of some criteria, `threshold` of `SoftPlus`):
+  the fields can be set after construction.
+
+New nn tests: `NonContiguousGradOutput`, `LegacyFixes`, `VolumetricAveragePooling_padding`.
+The optim fixes are tested in `test/test_lr_scheduler.lua` (`Fixes`).
+
+### Phase 5 details
+
+New in `ravi-torch7-nn` (pure Lua, on top of what exists):
+
+| Lua | PyTorch v0.4.0 | Notes |
+|---|---|---|
+| `nn.SELU([inplace])` | `SELU` | an `ELU` with the two fixed constants |
+| `nn.AlphaDropout([p])` | `AlphaDropout` | |
+| `nn.GroupNormalization(nGroups, nChannels [, eps, affine])` | `GroupNorm` | any number of dimensions after the channels |
+| `nn.InstanceNormalization(nChannels [, eps, affine])` | `InstanceNorm1d/2d/3d` | without running statistics (the PyTorch default) |
+| `nn.EmbeddingBag(nIndex, nOutput [, mode])` | `EmbeddingBag` | input `batch x bagSize` or `{indices, offsets}`; offsets count from 1 |
+| `nn.BCEWithLogitsCriterion([weights, sizeAverage])` | `BCEWithLogitsLoss` | has `reduce` |
+| `nn.PoissonNLLCriterion([logInput, full, sizeAverage, eps])` | `PoissonNLLLoss` | has `reduce` |
+| `nn.TripletMarginCriterion([margin, p, eps, swap, sizeAverage])` | `TripletMarginLoss` | input `{anchor, positive, negative}`, no target; has `reduce` |
+| `nn.init.*` (file `WeightInit.lua`) | `torch.nn.init` | `uniform`, `normal`, `constant`, `eye`, `dirac`, `xavierUniform`, `xavierNormal`, `kaimingUniform`, `kaimingNormal`, `orthogonal`, `sparse`, `calculateGain`, `calculateFanInAndFanOut` |
+
+New in `ravi-torch7-optim`:
+
+| Lua | PyTorch v0.4.0 |
+|---|---|
+| `config.amsgrad` of `optim.adam` | `amsgrad` option of `Adam` |
+| `optim.lr_scheduler.StepLR`, `MultiStepLR`, `ExponentialLR`, `CosineAnnealingLR`, `LambdaLR`, `ReduceLROnPlateau` | `torch.optim.lr_scheduler` |
+
+A scheduler holds the optimiser's `config` table and sets its `learningRate`.
+
+From the list in section 6, not added, with the reason:
+
+* `Fold` / `Unfold`: done in phase 3c.
+* `LayerNorm`: `nn.LayerNormalization` exists (for `batch x size` input).
+* `LocalResponseNorm`: `nn.SpatialCrossMapLRN` exists.
+* `CosineSimilarity`: `nn.CosineDistance` computes it (despite the name).
+* `ConstantPad`: `nn.Padding` pads one dimension with a value; `nn.SpatialZeroPadding` pads with zeros.
+* `RNN`, `LSTM`, `GRU`: to come from the `rnn` package (see "Next" below).
+* `SparseAdam`: needs sparse tensors, which Torch7 does not have.
+
+New nn tests: `SELU`, `AlphaDropout`, `GroupNormalization`, `InstanceNormalization`, `EmbeddingBag`,
+`BCEWithLogitsCriterion`, `PoissonNLLCriterion`, `TripletMarginCriterion`, `WeightInit`.
+New optim test file: `test/test_lr_scheduler.lua` (9 tests, uses `torch.Tester`), now run by Suravi's `run_tests` scripts.
+
+### Next: the rnn package
+
+Recurrent layers are the main thing still missing. PyTorch builds them on its autograd, so they cannot be
+ported like the other layers. The plan is to add the Torch `rnn` package instead:
+
+* `C:\github\ravi-torch7-rnn` is a fork of `torch/rnn` (the later version, with the C-backed `StepLSTM`,
+  `StepGRU` and `VariableLength`). It needs `torch`, `nn`, `moses` and `torchx`.
+* `C:\github\ravi-torchx` is a fork of `nicholas-leonard/torchx` (all Lua; needs `torch`, `paths`, `sys`).
+  `rnn` uses `torch.AliasMultinomial` from it (in `NCEModule`) and `torch.MultiCudaTensor` (GPU only).
+* Work to do: port both to Ravi and Lua 5.5 as was done for `image`, add them to Suravi as submodules with
+  build script entries, run their tests in `run_tests`, add their docs to `Documentation/`.
+  Nothing has been changed in either repository yet.
+
+## Known issues of the test tools
+
+`run_torch_examples.lua` on Windows with Ravi now and then reports an example as
+"expected result not found" although the example ran correctly. Seen with `cifar-linear` and the real
+datasets: 5 of 30 runs with the new build and 7 of 40 with the `1.0-Beta9` install, so it is not caused
+by this work. Run directly (`ravi ../suravi/run.lua --jit=auto train-on-cifar.lua ...`) the example passed
+30 of 30 times, with the JIT in auto mode and with it off. In a failed run the runner has only about the
+first 1.6 KB of the example's output, although the example takes its usual time: the fault is in how the
+runner (or Ravi's `io.popen` / `read('a')` on Windows) reads the pipe. Not yet investigated; agreed with
+the repository owner to look at it later. Until then, rerun an example that fails this way.
 
 ## Known flaky tests
 

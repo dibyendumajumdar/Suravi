@@ -6,7 +6,9 @@ name: build and test
 on:
   push:
     branches: [master]
+    paths-ignore: ['Documentation/**', '**.md']
   pull_request:
+    paths-ignore: ['Documentation/**', '**.md']
   workflow_dispatch:
 
 permissions:

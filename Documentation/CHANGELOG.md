@@ -2,7 +2,7 @@
 
 ## After 1.0-Beta10
 
-### Test runner
+### Test runner and continuous integration
 
 * New `run_tests.lua`: runs the tests of all libraries with the interpreter it is started with, compares the
   results with a list of known failures, prints a summary and ends with exit code 1 on anything unexpected (a new
@@ -10,6 +10,8 @@
 * It also runs tests that the `run_tests` scripts never ran: the remaining `torch` and `optim` test files, and the
   `cephes`, filesystem, protobuf, luasocket and simplex tests; `luv` with `--with=luv`.
 * The `run_tests.sh`, `run_tests.bat` and `run_tests_lua55.bat` scripts are unchanged for now.
+* New GitHub workflow `.github/workflows/build.yml`: on every push, builds Suravi on Linux with Lua 5.5 and with Ravi,
+  runs `run_tests.lua` and the 29 Torch examples on synthetic data.
 
 ## 1.0-Beta10 (December 2026)
 

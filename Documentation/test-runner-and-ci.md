@@ -1,7 +1,7 @@
 # Test runner and continuous integration
 
 Status: **step 1 and the first half of step 2 are done (31 Dec 2026): `run_tests.lua` with its list of known
-failures. The GitHub workflow (step 3) is not started.**
+failures. The GitHub workflow (step 3) runs on Linux; macOS and Windows are not started.**
 
 ## Why
 
@@ -94,6 +94,7 @@ A condition is a list of words that must all hold: `all`, `windows`, `unix`, `li
 |---|---|---|---|
 | autograd `Optimized_AutoModuleLoaded` | known, all | its data files hold Lua 5.3 bytecode | skip in the test with a message |
 | autograd `Optimized_Models_Recurrent*` | flaky, Ravi JIT | "stack overflow": Ravi's limit on nested calls between compiled functions | open, with the JIT issues |
+| nn `VolumetricMaxPooling` | flaky, all | the Jacobian check fails for about 1 seed in 300 (seen with Ravi; none of 300 with Lua 5.5) | investigate |
 | rnn `rnnlm` | flaky, Ravi JIT | "C stack overflow" while saving a model. New: seen in 3 of 4 runs on Windows with JIT auto, not on Debian with JIT full | open, with the JIT issues |
 | Penlight `test-dir.lua`, `test-app.lua` | flaky, Windows | making a symbolic link needs a privilege | skip when the link cannot be made |
 | cjson 93 to 100 and 103 | known, all | a wrong argument is expected to raise an error and does not | investigate |
@@ -109,17 +110,60 @@ installed). `protoc_test.lua` is run with `-x known_issue`, as its authors do.
 
 Not yet checked: macOS. The words `macos` and `unix` are there for it; the list may need entries.
 
-## Step 3: GitHub workflow in Suravi
+## Step 3: GitHub workflow in Suravi (Linux done)
 
-* Runs on push, on pull request and by hand. Linux first, then macOS and Windows.
-* Lua 5.5 and Ravi on each system, using the existing build scripts, then `run_tests.lua`, then the
-  synthetic examples (`run_torch_examples.lua`).
-* Kept in: the synthetic examples. On Debian they take 1 to 2 minutes of an 8 to 9 minute run for one
-  runtime (build 5 minutes, tests 2); the build is what takes the time.
-* Left out: the real data examples (they need the datasets), the GPU packages, and at first the `luv`
-  tests (in the runner they need `--with=luv`). `luv` is to be added later as a separate job that does not block: its tests use timers,
-  signals, processes and sockets, and it needs libuv on the runner. `luv` was left out of the full runs of December 2026 and
-  first retested with the new runner (it passes on Debian and Windows).
-* No workflows in the library repositories: they do not build alone. A change in a library is tested
+`.github/workflows/build.yml`, named "build and test". It runs on every push to `master`, on pull
+requests, and by hand from the Actions page; not for changes that touch only `Documentation` or
+Markdown files. A newer push cancels a run still going for the same branch.
+
+Two jobs, one for Lua 5.5 and one for Ravi, on `ubuntu-24.04`. Each one:
+
+1. checks out Suravi with its submodules;
+2. installs `cmake g++ make libopenblas-dev libreadline-dev libuv1-dev libjpeg-dev libpng-dev`;
+3. builds with `build/linux_build.sh` into `~/suravi`;
+4. runs `run_tests.lua` (Ravi as it starts, which is the interpreter);
+5. runs `run_torch_examples.lua`, the 29 examples on synthetic data (Ravi with the JIT mode auto,
+   which is that runner's default). This step runs even when a test failed;
+6. keeps `test-logs`, `tests.out` and `examples.out` as an artifact of the run.
+
+The output of both runners is also on the summary page of the run, and each problem is an
+annotation, so a failure can be read without opening the log.
+
+Runs on 31 Dec 2026:
+
+| Run | Commit | Lua 5.5 | Ravi |
+|---|---|---|---|
+| 1 | `3f48cb0` | build and 29 examples pass; tests: nngraph `connectivity` failed | build and 29 examples pass; tests: nngraph `connectivity` and nn `VolumetricMaxPooling` failed |
+| 2 | `aa845ac` | all pass, 16 min 18 s | all pass, 13 min 46 s |
+
+That is about twice the 8 to 9 minutes measured on Debian. The time of each step can be seen on the
+run's page after signing in; it was not looked at.
+
+What the first run found:
+
+* **nngraph `connectivity` fails when the install path has a hyphen.** The test builds a Lua pattern
+  from the path of its own file without escaping it. The first run installed into `suravi-install`;
+  repeated on Debian through a link named `i-lua-x`. The workflow now uses a path without one. The
+  test in `ravi-torch7-nngraph` is still to be corrected, and until then an install folder with a
+  hyphen or another pattern character fails this one test.
+* **nn `VolumetricMaxPooling` fails now and then.** It failed in the Ravi job (Jacobian check, "error
+  on state"). On Debian, 1 of 300 seeds fails with Ravi (`nn.test({'VolumetricMaxPooling'}, 117)`) and
+  none of 300 with Lua 5.5. It is listed as `flaky` in the runner; the cause is open.
+
+Not in the workflow:
+
+* macOS and Windows: next. Windows needs the MIR patch for the Ravi JIT, OpenBLAS, and the batch files
+  have fixed install paths.
+* The real data examples (they need the datasets) and the GPU packages.
+* The `luv` tests. `luv` is built, as the runner has libuv, but its tests need `--with=luv`. They are
+  to be added later as a separate job that does not block: they use timers, signals, processes and
+  sockets. `luv` was left out of the full runs of December 2026 and first retested with the new
+  runner (it passes on Debian and Windows).
+* Ravi with the JIT on for the library tests.
+* Workflows in the library repositories: they do not build alone. A change in a library is tested
   when the Suravi pointer moves.
-* If the runs are too slow, cache the built Lua or Ravi and the Torch C libraries.
+* Caching. If the runs become too slow, the built Lua or Ravi and the Torch C libraries could be cached.
+
+On Windows, the first run of the luasocket or `luv` tests from a new install folder brings up a
+Windows Firewall prompt for `lua.exe` or `ravi.exe`. The tests only connect to the local machine and
+pass whatever the answer.

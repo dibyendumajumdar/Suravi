@@ -1,6 +1,6 @@
 # Change Log
 
-## After 1.0-Beta9
+## 1.0-Beta10 (December 2026)
 
 ### Torch7 brought closer to PyTorch v0.4.0
 

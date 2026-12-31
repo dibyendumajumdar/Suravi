@@ -1,0 +1,73 @@
+# Builds Suravi on Linux with Lua 5.5 and with Ravi, then runs the library tests
+# (run_tests.lua) and the Torch examples on synthetic data (run_torch_examples.lua).
+# See Documentation/test-runner-and-ci.md.
+name: build and test
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux, ${{ matrix.runtime }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [lua, ravi]
+    env:
+      SURAVI: ${{ github.workspace }}/../suravi-install
+      MAKEFLAGS: -j4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install the system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ make libopenblas-dev libreadline-dev libuv1-dev libjpeg-dev libpng-dev
+
+      - name: Build
+        run: sh build/linux_build.sh "$SURAVI" ${{ matrix.runtime }}
+
+      - name: Library tests
+        run: |
+          . "$SURAVI/bin/${{ matrix.runtime }}-env.sh"
+          ${{ matrix.runtime }} run_tests.lua > tests.out 2>&1 && rc=0 || rc=$?
+          cat tests.out
+          { echo '### Library tests'; echo '```'; cat tests.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # the problems as annotations, which can be read without opening the log
+          grep -E '^(FAIL|          )' tests.out | while read -r line; do echo "::error title=Library tests::$line"; done
+          exit $rc
+
+      - name: Torch examples on synthetic data
+        if: ${{ !cancelled() }}
+        run: |
+          . "$SURAVI/bin/${{ matrix.runtime }}-env.sh"
+          ${{ matrix.runtime }} run_torch_examples.lua > examples.out 2>&1 && rc=0 || rc=$?
+          cat examples.out
+          { echo '### Torch examples'; echo '```'; tail -n 40 examples.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ $rc -ne 0 ]; then tail -n 8 examples.out | while read -r line; do echo "::error title=Torch examples::$line"; done; fi
+          exit $rc
+
+      - name: Keep the test output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.runtime }}
+          path: |
+            test-logs
+            tests.out
+            examples.out
+          if-no-files-found: ignore

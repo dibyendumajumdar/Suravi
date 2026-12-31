@@ -98,7 +98,9 @@ This package contains several optimization routines and a logger for [Torch](htt
 <a name="autograd.dok"></a>
 # AutoGrad package #
 
-The [Autograd](t7autograd.md) package provide automatic differentiation of [Torch](https://github.com/dibyendumajumdar/ravi-torch7) expressions
+The [Autograd](t7autograd.md) package provide automatic differentiation of [Torch](https://github.com/dibyendumajumdar/ravi-torch7) expressions.
+It is **deprecated**: it is kept for existing code, and its known issues, listed at the top of its page, will not
+be fixed.
 
 For a PyTorch-like interface see the `autodiff` package below.
 

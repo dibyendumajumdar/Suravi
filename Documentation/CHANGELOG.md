@@ -101,6 +101,13 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
   the function raised an error.
 * The Windows package script also copies `NOTICE` files into the `licenses` folder.
 
+### autograd is deprecated
+
+* `ravi-torch7-autograd` is deprecated in favour of `autodiff`. It stays in the build and its tests are
+  still run, but it gets no new features. Its known issues are listed at the top of
+  [t7autograd.md](t7autograd.md); the main one is that a derivative made with `optimize = true` keeps the
+  branch of its first call when an `if` depends on a computed value.
+
 ### New packages: graph and nngraph
 
 * `ravi-torch7-nngraph` is the Torch `nngraph` package: `nn` networks written as graphs, with several inputs

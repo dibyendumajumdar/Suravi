@@ -4,6 +4,39 @@ Autograd automatically differentiates native
 [Torch](https://github.com/dibyendumajumdar/ravi-torch7) code. Inspired by the
 [original Python version](https://www.github.com/hips/autograd).
 
+Status: deprecated
+------------------
+
+**This package is deprecated in Suravi.** It is kept so that existing code that uses it goes on
+working, and its tests are still run. It gets no new features, and the known issues below will not be
+fixed. For new code use [autodiff](t7autodiff.md), which is automatic differentiation
+with a PyTorch-like interface (tensors with `backward()`, modules and optimizers).
+
+The original project, [torch-autograd](https://github.com/twitter/torch-autograd), is no longer
+developed.
+
+### Known issues
+
+* **Optimized mode ignores a change of branch.** A derivative function made with `optimize = true`
+  generates code on its first call and uses it again for inputs of the same sizes. If an `if` in the
+  function depends on a computed value, as in `if autograd.util.lt(s, 3)`, later calls follow the branch
+  of the first call and return the wrong value and gradient without any error. Use direct mode
+  (the default, `optimize = false`) for such functions. Variables that the function closes over are
+  fixed in the same way. See the warnings in the section on optimized mode below.
+* **Ravi JIT: "stack overflow" in recurrent models.** Ravi allows about 120 nested calls between JIT
+  compiled functions. With the JIT on, the generated code for `RecurrentLSTMNetwork` and
+  `RecurrentGRUNetwork` in optimized mode goes past that, and the tests
+  `Optimized_Models_RecurrentLSTMNetwork` and `Optimized_Models_RecurrentGRUNetwork` fail. They pass
+  with the Ravi interpreter and with Lua 5.5.
+* **The test `AutoModuleLoaded` fails on every platform.** It reads data files that contain Lua 5.3
+  bytecode, which neither Lua 5.5 nor Ravi can load.
+* **Not tested on a GPU.** The CUDA support of the original has not been tried with Suravi.
+* The gradient checker used by the tests draws random inputs, so a test of a function with a jump can
+  fail now and then. The one known case, `LessThan`, was changed to use fixed inputs.
+
+Fixed on 30 Dec 2026: `autograd.util.lt`, `le`, `gt`, `ge` and `eq` returned a table instead of a Lua
+boolean while a function was being differentiated, so the first branch was always taken.
+
 Scope
 -----
 

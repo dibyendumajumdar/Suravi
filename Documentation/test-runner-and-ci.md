@@ -146,8 +146,7 @@ What the first run found:
   repeated on Debian through a link named `i-lua-x`. The workflow now uses a path without one.
   Corrected in `ravi-torch7-nngraph` (the path is escaped in `connectivity` and in `splitUnused` of
   `test_debug.lua`, which had the same fault): on Debian all 41 tests pass with Lua 5.5 and Ravi from
-  install folders with and without a hyphen. **The correction is committed there but not pushed, and
-  the Suravi pointer has not moved.**
+  install folders with and without a hyphen. Pushed as `bd9829c`.
 * **nn `VolumetricMaxPooling` fails now and then.** It failed in the Ravi job (Jacobian check, "error
   on state"). On Debian, 1 of 300 seeds fails with Ravi (`nn.test({'VolumetricMaxPooling'}, 117)`) and
   none of 300 with Lua 5.5. It is listed as `flaky` in the runner; the cause is open.
@@ -168,6 +167,20 @@ until arm64 has passed once. Suravi has not been built on arm64 before; the macO
   runners start each suite through it; the NEON code of the Torch C library and the Ravi JIT on arm64
   have not run here before; `run_tests.lua` has no known failures listed for macOS.
 * The runs are not watched from here: the repository owner looks at a run when it has ended.
+
+Run 4 (`62f4951`), the first with macOS: Linux passed. On macOS arm64 both builds stopped at
+`ravi-torch7` with "Configuring incomplete, errors occurred!"; all libraries before it built (Lua and
+Ravi, cjson, filesystem, lpeglabel, luasocket, moses, Penlight, paths, sys). The log shows that
+Accelerate was found for BLAS and LAPACK and that the configuration ran to its end, so the error was
+not a fatal check; the error lines themselves were not seen. The likely cause is the macOS branch of
+`lib/TH/cmake/FindARM.cmake`, which read the sysctl `machdep.cpu.features`: that exists only on Intel
+Macs. Changed in `ravi-torch7` to decide from the processor name (arm64 sets `ASIMD_FOUND`, which
+defines `__NEON__`); the Linux configuration is unchanged (checked on Debian). Pushed as `3da2ab9`; **not yet
+confirmed on macOS.**
+
+While macOS is made to work, the workflow runs only the macOS job with Lua 5.5 (marked TEMPORARY in
+the file), so that a try does not also build Linux and Ravi. The Build step now also reports the
+lines after each `CMake Error` or compiler error as annotations, and keeps `build.out` with the logs.
 
 Not in the workflow:
 

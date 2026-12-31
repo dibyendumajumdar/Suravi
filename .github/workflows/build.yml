@@ -28,9 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [lua, ravi]
+        # TEMPORARY, while macOS arm64 is made to work: only that system, with Lua 5.5.
+        # To restore: runtime: [lua, ravi], and the Linux line back in.
+        runtime: [lua]
         system:
-          - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
+          # - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
           - { name: macOS arm64, runner: macos-15, script: osx_build.sh, experimental: true }
     env:
       MAKEFLAGS: -j4
@@ -58,7 +60,15 @@ jobs:
           uname -m
 
       - name: Build
-        run: sh build/${{ matrix.system.script }} "$SURAVI" ${{ matrix.runtime }}
+        run: |
+          sh build/${{ matrix.system.script }} "$SURAVI" ${{ matrix.runtime }} > build.out 2>&1 && rc=0 || rc=$?
+          cat build.out
+          if [ $rc -ne 0 ]; then
+            # the errors as annotations, which can be read without opening the log
+            grep -E -A 8 '^CMake Error|error:|Undefined symbols' build.out | head -n 60 | while read -r line; do echo "::error title=Build::$line"; done
+            tail -n 3 build.out | while read -r line; do echo "::error title=Build::$line"; done
+          fi
+          exit $rc
 
       - name: Library tests
         run: |
@@ -89,4 +99,5 @@ jobs:
             test-logs
             tests.out
             examples.out
+            build.out
           if-no-files-found: ignore

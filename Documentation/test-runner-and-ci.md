@@ -1,6 +1,7 @@
-# Test runner and continuous integration (plan)
+# Test runner and continuous integration
 
-Status: **agreed on 31 Dec 2026, to be done after the next release. Nothing is implemented.**
+Status: **step 1 and the first half of step 2 are done (31 Dec 2026): `run_tests.lua` with its list of known
+failures. The GitHub workflow (step 3) is not started.**
 
 ## Why
 
@@ -14,34 +15,99 @@ to automate:
 * They do not run the tests of luasocket, filesystem, protobuf, moses, cephes or simplex, nor the
   other `optim` test files. Those were run by hand for the `1.0-Beta9` release.
 
-## Step 1: `run_tests.lua`
+## Step 1: `run_tests.lua` (done)
 
-One runner written in Lua, on the pattern of `run_torch_examples.lua`:
+One runner written in Lua, on the pattern of `run_torch_examples.lua`. Run it from the top folder of
+Suravi with the environment of the installation set (`bin/lua-env` or `bin/ravi-env`):
 
-* one table of suites: name, folder, command, how to read the result, the package it needs, and its
-  known failures for each system;
-* each suite runs as its own process; one line of output for each suite, a summary, and exit code 1
-  on anything unexpected;
-* a name filter to run one suite;
-* the install location comes from the environment;
-* the three old scripts are removed or become wrappers.
+```
+lua run_tests.lua                  every suite
+lua run_tests.lua nn torch         the suites with nn or torch in their name
+lua run_tests.lua --list           the suites
+lua run_tests.lua --with=luv       also the luv tests, which are left out by default
+ravi run_tests.lua auto            with Ravi: off, auto or full sets the JIT mode of the tests
+```
 
-Risk: on Windows with Ravi, `run_torch_examples.lua` once read only part of an example's output (see
-"Known issues of the test tools" in [torch7-modernisation.md](torch7-modernisation.md)); the cause is
-open, and a runner built the same way could meet it.
+* The suites are one table at the top of the file: name, folder, command, how the result is read, the
+  package it needs, and its known failures.
+* Each suite runs as its own process. There is one line for each suite, then a summary; the exit
+  code is 1 on anything unexpected. The whole output of each suite goes to `test-logs/<suite>.log`
+  (`--logs=<folder>` changes the place).
+* A suite is skipped when its package is not installed, so a partial build can be tested.
+* The install location comes from the environment; nothing is fixed in the runner.
+* On Linux and macOS a suite is stopped after 30 minutes (`--timeout=<seconds>`).
 
-## Step 2: known failures
+How results are read:
 
-First an allowed-failures list in the runner, checked both ways: a new failure is an error, and so is
-a listed test that passes, so that the list cannot go stale. Then make the list shorter in the library
-repositories:
+| Kind | Used for | A unit is | Failed when |
+|---|---|---|---|
+| `tester` | everything that uses `torch.Tester` | one test | the tester's report names it; also when no report appears at all |
+| `files` | folders of test files | one file | its exit code is not 0 |
+| `cjson` | the cjson test program | one numbered test | it prints FAIL; also when the summary is missing |
+| `command` | the Lua 5.3 test suite of Ravi, luv | the run | exit code not 0, or the expected text is missing |
 
-| Failure | Kind | Intended handling |
-|---|---|---|
-| autograd `AutoModuleLoaded` | cannot pass: its data files hold Lua 5.3 bytecode | skip in the test with a message |
-| Penlight `test-dir.lua`, `test-app.lua` on Windows | making a symbolic link needs a privilege | skip when the link cannot be made |
-| cjson, 10 of 105 (14 on Windows) | one is a missing data file (`utf8.dat`); the rest not looked at | investigate |
-| `test_qr.lua`, 4 of 37 on Windows | not investigated | investigate |
+It runs everything the three old scripts ran, and in addition: the other `torch` test files, all
+`optim` test files, the `cephes`, filesystem, protobuf and luasocket tests (those that need no server),
+`testrelabelparser.lua` of lpeglabel, the simplex test (Ravi only) and optionally `luv`. Not covered:
+moses (its tests need the telescope test tool) and the luasocket client and server tests.
+
+The three old scripts (`run_tests.sh`, `run_tests.bat`, `run_tests_lua55.bat`) are still there,
+unchanged. They are to be removed, or made to call the runner, once the runner has been in use for a
+while.
+
+The risk named in the plan, that on Windows with Ravi a runner built like `run_torch_examples.lua`
+could read only part of the output, did not show in any run so far.
+
+### Results on 31 Dec 2026
+
+Installs and sources of the release check for `1.0-Beta10`.
+
+| System | Runtime | Suites | Tests and files | Known failures | Unexpected |
+|---|---|---|---|---|---|
+| Debian 13 | Lua 5.5 | 21 | 1010 | 20 | 0 |
+| Debian 13 | Ravi | 24 | 1014 | 20 | 0 |
+| Debian 13 | Ravi, JIT full | 24 | 1014 | 22 | 0 |
+| Windows 10 | Lua 5.5 | 21 | 1010 | 30 | 0 |
+| Windows 10 | Ravi | 24 | 1014 | 30 | 0 |
+| Windows 10 | Ravi, JIT auto | 24 | 1014 | 32 | 0 or 1, see below |
+
+A whole run takes about 2 minutes. `luv`, run on its own with Lua 5.5, passes on both systems; this
+is its first test since `1.0-Beta9`.
+
+The checks of the runner itself, made with changed copies: a known failure taken off the list is
+reported as failed; a passing test put on the list is reported as "listed as a known failure, but
+passed"; a suite that stops without a report, a missing test file, a name that matches no suite and
+an unknown option all give exit code 1.
+
+## Step 2: known failures (list done, clean-up open)
+
+The list is in the runner, next to each suite, in two forms:
+
+* `known`: the unit must fail where the condition holds. If it passes, that is an error, so the list
+  cannot go stale.
+* `flaky`: the unit may fail where the condition holds. For failures that do not happen every time.
+
+A condition is a list of words that must all hold: `all`, `windows`, `unix`, `linux`, `macos`, `lua`,
+`ravi`, `jit`.
+
+| Failure | Listed as | Cause | Intended handling |
+|---|---|---|---|
+| autograd `Optimized_AutoModuleLoaded` | known, all | its data files hold Lua 5.3 bytecode | skip in the test with a message |
+| autograd `Optimized_Models_Recurrent*` | flaky, Ravi JIT | "stack overflow": Ravi's limit on nested calls between compiled functions | open, with the JIT issues |
+| rnn `rnnlm` | flaky, Ravi JIT | "C stack overflow" while saving a model. New: seen in 3 of 4 runs on Windows with JIT auto, not on Debian with JIT full | open, with the JIT issues |
+| Penlight `test-dir.lua`, `test-app.lua` | flaky, Windows | making a symbolic link needs a privilege | skip when the link cannot be made |
+| cjson 93 to 100 and 103 | known, all | a wrong argument is expected to raise an error and does not | investigate |
+| cjson 80 | flaky, all | needs `utf8.dat`, which `tests/genutf8.pl` makes | make the file in the test, or skip |
+| cjson 65 to 68 | known, Windows | `encode_invalid_numbers(true)` is refused there: "Infinity, NaN, and/or hexadecimal numbers are not supported" | investigate |
+| `test_qr.lua`, the four `randomMediumQR` tests for `FloatTensor` | known, Windows | not investigated | investigate |
+| optim `test_fista.lua` | known, all | needs the package `unsup`, which Suravi does not have | leave out |
+| cephes, 8 of 11 test files | known, all | they use the LuaJIT `ffi` library; the 3 files written without it pass | port the tests, or leave out |
+
+Left out of the runner, as they can never run here: `test_timer.lua`, `test_sharedmem.lua` and
+`test_Multinomial.lua` of torch (LuaJIT `ffi`), and `dicttest.lua` of luasocket (`socket.dict` is not
+installed). `protoc_test.lua` is run with `-x known_issue`, as its authors do.
+
+Not yet checked: macOS. The words `macos` and `unix` are there for it; the list may need entries.
 
 ## Step 3: GitHub workflow in Suravi
 
@@ -51,9 +117,9 @@ repositories:
 * Kept in: the synthetic examples. On Debian they take 1 to 2 minutes of an 8 to 9 minute run for one
   runtime (build 5 minutes, tests 2); the build is what takes the time.
 * Left out: the real data examples (they need the datasets), the GPU packages, and at first the `luv`
-  tests. `luv` is to be added later as a separate job that does not block: its tests use timers,
-  signals, processes and sockets, and it needs libuv on the runner. Note that `luv` has not been
-  retested since `1.0-Beta9`: it was left out of the full runs of December 2026 too.
+  tests (in the runner they need `--with=luv`). `luv` is to be added later as a separate job that does not block: its tests use timers,
+  signals, processes and sockets, and it needs libuv on the runner. `luv` was left out of the full runs of December 2026 and
+  first retested with the new runner (it passes on Debian and Windows).
 * No workflows in the library repositories: they do not build alone. A change in a library is tested
   when the Suravi pointer moves.
 * If the runs are too slow, cache the built Lua or Ravi and the Torch C libraries.

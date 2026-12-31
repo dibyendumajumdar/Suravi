@@ -1,5 +1,16 @@
 # Change Log
 
+## After 1.0-Beta10
+
+### Test runner
+
+* New `run_tests.lua`: runs the tests of all libraries with the interpreter it is started with, compares the
+  results with a list of known failures, prints a summary and ends with exit code 1 on anything unexpected (a new
+  failure, or a listed failure that now passes). See [test-runner-and-ci.md](test-runner-and-ci.md).
+* It also runs tests that the `run_tests` scripts never ran: the remaining `torch` and `optim` test files, and the
+  `cephes`, filesystem, protobuf, luasocket and simplex tests; `luv` with `--with=luv`.
+* The `run_tests.sh`, `run_tests.bat` and `run_tests_lua55.bat` scripts are unchanged for now.
+
 ## 1.0-Beta10 (December 2026)
 
 ### Torch7 brought closer to PyTorch v0.4.0

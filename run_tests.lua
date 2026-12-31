@@ -132,7 +132,9 @@ local suites = {
                'test_writeObject.lua' } },
 
    { name = 'nn', kind = 'tester', folder = 'ravi-torch7-nn', needs = 'nn',
-     args = '-e "require [[nn]] nn.test()"' },
+     args = '-e "require [[nn]] nn.test()"',
+     -- about 1 seed in 300: the Jacobian check; with Ravi, nn.test({'VolumetricMaxPooling'}, 117) shows it
+     flaky = { VolumetricMaxPooling = 'all' } },
    { name = 'optim', kind = 'files', folder = 'ravi-torch7-optim/test', needs = 'optim', pattern = '^test_.*%.lua$',
      known = { ['test_fista.lua'] = 'all' } },   -- needs the package unsup, which Suravi does not have
    { name = 'autograd', kind = 'tester', folder = 'ravi-torch7-autograd/test', needs = 'autograd', args = 'test.lua',

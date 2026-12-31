@@ -70,6 +70,9 @@ What was looked at, taken and left out is in the phase 6 details of [torch7-mode
   source positions in double precision, so `DoubleTensor` results are no longer limited to float accuracy.
 * nn: `MSECriterion` adds up a `FloatTensor` loss in double precision.
 * optim: `lbfgs` returns the same three values when it stops at the starting point.
+* Fixed: `torch.setnumthreads` now also sets the thread count of OpenBLAS. Before, code with small tensors
+  ran many times slower on a machine with many cores, whatever count was asked for. A program with small
+  tensors should call `torch.setnumthreads` with a small number.
 * Fixed: `put` gave wrong results when the source shares storage with the destination (as in
   `x:put(index, x)`); the source is now read as it was before the call.
 * nn fixed: `BCEWithLogitsCriterion` returned 0 instead of a small positive loss for a large positive input

@@ -69,7 +69,7 @@ local examples = {
    {'cifar-linear', demos, 'train-on-cifar', 'train-on-cifar.lua -save results/linear -model linear', accuracy(80), 2, dataset = 'cifar', real = accuracy(15)},
    {'housenumbers', demos, 'train-on-housenumbers', 'train-on-housenumbers.lua -save results -learningRate 0.01', accuracy(80), 2, dataset = 'housenumbers', real = accuracy(50), realepochs = 1},
    {'faces', demos, 'train-face-detector', 'run.lua --save results --learningRate 0.05', accuracy(90), 4, '--epochs'},
-   {'char-gpt', demos, 'char-gpt', 'train.lua -sample 0', {'final validation loss: ([%d.]+)', 0, 1.0}, needs = 'autodiff', env = 'OMP_NUM_THREADS=4'},
+   {'char-gpt', demos, 'char-gpt', 'train.lua -sample 0', {'final validation loss: ([%d.]+)', 0, 1.0}, needs = 'autodiff'},
 }
 
 -- 'env' is NAME=value, set for the command only

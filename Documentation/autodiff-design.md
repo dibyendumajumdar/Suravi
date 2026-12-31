@@ -738,7 +738,7 @@ the sizes are guesses.
 
 | | What | Why | Size | Needs |
 |---|---|---|---|---|
-| 1 | Make `torch.setnumthreads` also set the OpenBLAS thread count | Without it a small model runs about 40 times slower on a machine with many cores unless the user knows to set `OMP_NUM_THREADS`. A newcomer will meet this first and think the package is slow. | small | a change in `ravi-torch7` (TH) |
+| 1 | Make `torch.setnumthreads` also set the OpenBLAS thread count. **Done on 31 Dec 2026** (`ravi-torch7` `cdfe761`) | Without it a small model runs about 40 times slower on a machine with many cores unless the user knows to set `OMP_NUM_THREADS`. A newcomer will meet this first and think the package is slow. | small | a change in `ravi-torch7` (TH) |
 | 2 | Train `char-gpt` on a real text | The made-up text shows that the code works; it does not show what a GPT can do. A run on about 1 MB of real text, with the sizes, the time and a sample in the README, is what makes the example convincing. | small | a text file, which has to be downloaded (permission), and some hours of CPU |
 | 3 | The pieces of a longer training run | See "For training", below. Each is small, and a run of hours needs most of them. | small each | - |
 | 4 | Measure where the time of a step goes | Only a two layer network was measured (step 2), and 8% of that is unexplained. For the GPT nothing is known: how much is BLAS, how much is the Lua between the calls, how much is copying in `contiguous` and in the gradient sums. Until this is measured any speed work is a guess. | small - medium | - |

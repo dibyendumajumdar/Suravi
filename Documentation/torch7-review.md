@@ -124,3 +124,10 @@ but leaves 102 validation bytes. With blockSize 128, text.batch calls
 torch.random with an invalid upper bound. Each split needs at least blockSize + 1
 bytes. Sampling with -temperature 0 produces an invalid multinomial distribution.
 Both cases were reproduced with Ravi. Neither occurs with the defaults.
+
+## Status on 31 Dec 2026
+
+All six numbered findings are fixed (`ravi-torch7` `a7ab4cf`, `ravi-torch7-nn` `282346e`,
+`ravi-torch7-autodiff` `6bf2c9c`), and so are the two input errors of the character GPT
+(`ravi-torch7-demos` `d47ab5b`). Each fix has a note in the `bugs` folder of its repository. The
+checks made after the fixes are in the progress log of [torch7-modernisation.md](torch7-modernisation.md).

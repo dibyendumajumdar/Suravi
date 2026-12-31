@@ -275,6 +275,7 @@ pragmas, and new exported symbols.
 | 30 Dec 2026 | 11 | `autodiff` step 5: example `char-gpt` in `ravi-torch7-demos` (a small GPT trained on characters, with sampling and saving), entry in `run_torch_examples.lua`; the loss falls from 3.43 to 0.52 in 300 steps, the same on Debian and Windows with Lua 5.5, Ravi and Ravi JIT. Finding: `torch.setnumthreads` does not set the OpenBLAS thread count | [autodiff-design.md](autodiff-design.md), section Progress |
 | 30 Dec 2026 | 11 | `autodiff` step 6: submodule `ravi-torch7-autodiff` in Suravi, in all build scripts and `run_tests` scripts; page `t7autodiff.md` with a PyTorch comparison table, index, README table, changelog; `NOTICE` files go into packaged licences. Build and test lines checked against scratch installs on Debian and Windows (52 tests pass); no full Suravi build was run | [autodiff-design.md](autodiff-design.md), section Progress |
 | 30 Dec 2026 | - | Seven fixes by the repository owner from the review in [torch7-review.md](torch7-review.md): `put` with shared storage (`ravi-torch7` `a7ab4cf`), `BCEWithLogitsCriterion` precision and `EmbeddingBag` first offset (`ravi-torch7-nn` `282346e`), `autograd.util` comparisons (`ravi-torch7-autograd` `83d1831`), `norm` gradient at zero elements and two `gradcheck` faults (`ravi-torch7-autodiff` `6bf2c9c`). Each has a design note in the `bugs` folder of its repository. Checked: torch 203 tests, nn 248, autodiff 58 pass on Debian and Windows with Lua 5.5, Ravi and Ravi JIT; autograd has only its known failures. Submodule pointers moved | the `bugs` folders |
+| 31 Dec 2026 | - | Three more fixes by the repository owner: the `logNormal` test (`ravi-torch7` `c3d31ca`), the `VolumetricFractionalMaxPooling_Ratio` test (`ravi-torch7-nn` `6d70d4f`), and in `char-gpt` clear errors for a text too short for the block size and for a sampling temperature that is not positive and finite, with a test file (`ravi-torch7-demos` `d47ab5b`). Checked on Debian and Windows with Lua 5.5, Ravi and Ravi JIT: torch 203 tests and nn 248 pass; the two reworked tests pass with 40 seeds; the `char-gpt` test passes (2 tests) and the default training run gives the same loss as before (0.5286). Submodule pointers moved | the `bugs` folders |
 
 ### Phase 3a details
 
@@ -992,6 +993,9 @@ After the fix the test passed 900 times in a row on Debian.
 
 `torch.test` `logNormal` fails now and then with "mean is wrong": it compares the mean of 100 random
 numbers with a tolerance of 0.02, which fails in about 1 run in 400. Same numbers on the `1.0-Beta9` build.
+Fixed in `ravi-torch7` `c3d31ca` (31 Dec 2026): the test uses its own seeded generator, fixed parameters
+and 4096 samples with a tolerance of 0.01. Repeated with 40 different global seeds on Debian and Windows
+with Lua 5.5, Ravi and Ravi JIT, it did not fail.
 
 autograd `Optimized_LessThan` fails now and then with "Incorrect gradient". The comparison returns a
 table during differentiation (see below). Run alone (`ravi test.lua LessThan`) it failed
@@ -999,10 +1003,15 @@ in 30 of 180 runs on the new build and in 35 of 180 on the `1.0-Beta9` build; th
 identical numbers on both for the same seeds. In the full autograd test it showed up in 6 of 75 runs on the
 new build and in none of 75 on `1.0-Beta9`. That difference is not explained; the likely cause is that the
 random numbers the test gets depend on what ran before it.
+The cause is fixed in `ravi-torch7-autograd` `83d1831` (30 Dec 2026): the comparison helpers return a Lua
+boolean, and the test checks the two matrices it is given.
 
 `nn.test` `VolumetricFractionalMaxPooling_Ratio` fails now and then with "error on state" (seen on
 Windows with Ravi, 30 Dec 2026). Repeated 60 times on Windows it failed once on the `1.0-Beta9` Ravi
 build and not at all on the new builds, so it is not caused by the port. See the nearly tied maxima reproducer below.
+Fixed in `ravi-torch7-nn` `6d70d4f` (31 Dec 2026): the test input is a scaled random permutation, so the
+maxima are far apart compared with the step of the numerical check. Repeated with 40 seeds on Debian and
+Windows with Lua 5.5, Ravi and Ravi JIT, it did not fail.
 
 ### Reproducing the three intermittent Torch failures
 

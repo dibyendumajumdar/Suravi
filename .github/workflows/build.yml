@@ -28,9 +28,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # TEMPORARY, while macOS arm64 is made to work: only that system, with Lua 5.5.
-        # To restore: runtime: [lua, ravi], and the Linux line back in.
-        runtime: [lua]
+        # TEMPORARY, while macOS arm64 is made to work: only that system.
+        # To restore: the Linux line back in.
+        runtime: [lua, ravi]
         system:
           # - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
           - { name: macOS arm64, runner: macos-15, script: osx_build.sh, experimental: true }

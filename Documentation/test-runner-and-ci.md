@@ -175,12 +175,22 @@ Accelerate was found for BLAS and LAPACK and that the configuration ran to its e
 not a fatal check; the error lines themselves were not seen. The likely cause is the macOS branch of
 `lib/TH/cmake/FindARM.cmake`, which read the sysctl `machdep.cpu.features`: that exists only on Intel
 Macs. Changed in `ravi-torch7` to decide from the processor name (arm64 sets `ASIMD_FOUND`, which
-defines `__NEON__`); the Linux configuration is unchanged (checked on Debian). Pushed as `3da2ab9`; **not yet
-confirmed on macOS.**
+defines `__NEON__`); the Linux configuration is unchanged (checked on Debian). Pushed as `3da2ab9`;
+confirmed by run 5.
 
-While macOS is made to work, the workflow runs only the macOS job with Lua 5.5 (marked TEMPORARY in
-the file), so that a try does not also build Linux and Ravi. The Build step now also reports the
-lines after each `CMake Error` or compiler error as annotations, and keeps `build.out` with the logs.
+Run 5 (`2b5c64d`), macOS arm64 with Lua 5.5 only: the build passed (3 min 41 s), the 29 examples
+passed (1 min 40 s), and the library tests (2 min 5 s) failed in one suite only, `torch-qr`: the four
+`randomMediumQR_*_torch.FloatTensor` tests (`returned`, `manualReturned`, `inPlace`,
+`manualInPlace`). These are the same four that fail on Windows, so the cause is not the OpenBLAS of
+the Windows build, as the comment in `run_tests.lua` says; macOS uses Accelerate. Not looked into
+yet, and not yet listed as known for macOS. One lead: CMake reports that Accelerate "uses the F2C
+return conventions" for single precision. Whole job: 8 min 25 s.
+
+While macOS is made to work, the workflow runs only the macOS jobs (marked TEMPORARY in the file),
+so that a try does not also build Linux: first with Lua 5.5 only (run 5), then with Ravi added (run
+6, where the `torch-qr` failures are expected again in both jobs; the JIT has not run on arm64
+before). The Build step now also reports the lines after each `CMake Error` or compiler error as
+annotations, and keeps `build.out` with the logs.
 
 Not in the workflow:
 

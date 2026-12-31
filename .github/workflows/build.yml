@@ -1,4 +1,4 @@
-# Builds Suravi on Linux with Lua 5.5 and with Ravi, then runs the library tests
+# Builds Suravi on Linux and on macOS (arm64) with Lua 5.5 and with Ravi, then runs the library tests
 # (run_tests.lua) and the Torch examples on synthetic data (run_torch_examples.lua).
 # See Documentation/test-runner-and-ci.md.
 name: build and test
@@ -19,14 +19,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
-    name: Linux, ${{ matrix.runtime }}
-    runs-on: ubuntu-24.04
+  build:
+    name: ${{ matrix.system.name }}, ${{ matrix.runtime }}
+    runs-on: ${{ matrix.system.runner }}
     timeout-minutes: 60
+    # macOS on arm64 is new and has not passed yet: its result does not fail the run
+    continue-on-error: ${{ matrix.system.experimental }}
     strategy:
       fail-fast: false
       matrix:
         runtime: [lua, ravi]
+        system:
+          - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
+          - { name: macOS arm64, runner: macos-15, script: osx_build.sh, experimental: true }
     env:
       MAKEFLAGS: -j4
     steps:
@@ -38,13 +43,22 @@ jobs:
       - name: Choose the install folder
         run: echo "SURAVI=$HOME/suravi" >> "$GITHUB_ENV"
 
-      - name: Install the system packages
+      - name: Install the system packages (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y cmake g++ make libopenblas-dev libreadline-dev libuv1-dev libjpeg-dev libpng-dev
 
+      # No OpenMP here (Apple's compiler has none without libomp), and BLAS is Apple's Accelerate
+      - name: Install the system packages (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install libuv jpeg-turbo libpng
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix):$(brew --prefix jpeg-turbo)" >> "$GITHUB_ENV"
+          uname -m
+
       - name: Build
-        run: sh build/linux_build.sh "$SURAVI" ${{ matrix.runtime }}
+        run: sh build/${{ matrix.system.script }} "$SURAVI" ${{ matrix.runtime }}
 
       - name: Library tests
         run: |
@@ -70,7 +84,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
-          name: test-logs-${{ matrix.runtime }}
+          name: test-logs-${{ runner.os }}-${{ matrix.runtime }}
           path: |
             test-logs
             tests.out

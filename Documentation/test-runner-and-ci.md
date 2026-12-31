@@ -1,7 +1,7 @@
 # Test runner and continuous integration
 
 Status: **step 1 and the first half of step 2 are done (31 Dec 2026): `run_tests.lua` with its list of known
-failures. The GitHub workflow (step 3) runs on Linux; macOS and Windows are not started.**
+failures. The GitHub workflow (step 3) runs on Linux; macOS arm64 jobs are added but have not passed yet; Windows is not started.**
 
 ## Why
 
@@ -116,7 +116,7 @@ Not yet checked: macOS. The words `macos` and `unix` are there for it; the list 
 requests, and by hand from the Actions page; not for changes that touch only `Documentation` or
 Markdown files. A newer push cancels a run still going for the same branch.
 
-Two jobs, one for Lua 5.5 and one for Ravi, on `ubuntu-24.04`. Each one:
+Two jobs for Linux, one for Lua 5.5 and one for Ravi, on `ubuntu-24.04`. Each one:
 
 1. checks out Suravi with its submodules;
 2. installs `cmake g++ make libopenblas-dev libreadline-dev libuv1-dev libjpeg-dev libpng-dev`;
@@ -143,16 +143,35 @@ What the first run found:
 
 * **nngraph `connectivity` fails when the install path has a hyphen.** The test builds a Lua pattern
   from the path of its own file without escaping it. The first run installed into `suravi-install`;
-  repeated on Debian through a link named `i-lua-x`. The workflow now uses a path without one. The
-  test in `ravi-torch7-nngraph` is still to be corrected, and until then an install folder with a
-  hyphen or another pattern character fails this one test.
+  repeated on Debian through a link named `i-lua-x`. The workflow now uses a path without one.
+  Corrected in `ravi-torch7-nngraph` (the path is escaped in `connectivity` and in `splitUnused` of
+  `test_debug.lua`, which had the same fault): on Debian all 41 tests pass with Lua 5.5 and Ravi from
+  install folders with and without a hyphen. **The correction is committed there but not pushed, and
+  the Suravi pointer has not moved.**
 * **nn `VolumetricMaxPooling` fails now and then.** It failed in the Ravi job (Jacobian check, "error
   on state"). On Debian, 1 of 300 seeds fails with Ravi (`nn.test({'VolumetricMaxPooling'}, 117)`) and
   none of 300 with Lua 5.5. It is listed as `flaky` in the runner; the cause is open.
 
+### macOS on arm64 (added 31 Dec 2026, no result yet)
+
+Two more jobs, Lua 5.5 and Ravi, on `macos-15` (Apple Silicon), built with `build/osx_build.sh`.
+They are marked `continue-on-error`: a failure there shows on the job but does not fail the run,
+until arm64 has passed once. Suravi has not been built on arm64 before; the macOS test for
+`1.0-Beta10` was on x86-64.
+
+* Packages from Homebrew: `libuv jpeg-turbo libpng`; `CMAKE_PREFIX_PATH` is set to the Homebrew folders.
+* No OpenMP (Apple's compiler has none without `libomp`), so Torch is single threaded there.
+* BLAS and LAPACK are expected to be Apple's Accelerate, not OpenBLAS.
+* `build/osx_build.sh` sets `OPENSSL_ROOT_DIR` to the Homebrew folder of Intel Macs; nothing that the
+  script builds uses OpenSSL.
+* Things to watch in the first runs: `DYLD_LIBRARY_PATH` is not passed on by `/bin/sh` on macOS, and both
+  runners start each suite through it; the NEON code of the Torch C library and the Ravi JIT on arm64
+  have not run here before; `run_tests.lua` has no known failures listed for macOS.
+* The runs are not watched from here: the repository owner looks at a run when it has ended.
+
 Not in the workflow:
 
-* macOS and Windows: next. Windows needs the MIR patch for the Ravi JIT, OpenBLAS, and the batch files
+* Windows: next. It needs the MIR patch for the Ravi JIT, OpenBLAS, and the batch files
   have fixed install paths.
 * The real data examples (they need the datasets) and the GPU packages.
 * The `luv` tests. `luv` is built, as the runner has libuv, but its tests need `--with=luv`. They are

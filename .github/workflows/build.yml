@@ -23,16 +23,14 @@ jobs:
     name: ${{ matrix.system.name }}, ${{ matrix.runtime }}
     runs-on: ${{ matrix.system.runner }}
     timeout-minutes: 60
-    # macOS on arm64 is new and has not passed yet: its result does not fail the run
+    # macOS on arm64 is new and has not passed fully yet: its result does not fail the run
     continue-on-error: ${{ matrix.system.experimental }}
     strategy:
       fail-fast: false
       matrix:
-        # TEMPORARY, while macOS arm64 is made to work: only that system.
-        # To restore: the Linux line back in.
         runtime: [lua, ravi]
         system:
-          # - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
+          - { name: Linux, runner: ubuntu-24.04, script: linux_build.sh, experimental: false }
           - { name: macOS arm64, runner: macos-15, script: osx_build.sh, experimental: true }
     env:
       MAKEFLAGS: -j4

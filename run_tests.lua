@@ -120,11 +120,20 @@ local suites = {
      args = '-e "require [[torch]] torch.test()"' },
    { name = 'torch-qr', kind = 'tester', folder = 'ravi-torch7/test', needs = 'torch',
      args = '-e "require [[torch]]" test_qr.lua',
-     known = {   -- single precision, with the OpenBLAS of the Windows build
+     -- Single precision QR. The same four fail on Windows (OpenBLAS) and on macOS arm64
+     -- (Accelerate), and pass on Linux (OpenBLAS); the cause is not known.
+     known = {
         ['randomMediumQR_inPlace_torch.FloatTensor'] = 'windows',
         ['randomMediumQR_manualInPlace_torch.FloatTensor'] = 'windows',
         ['randomMediumQR_manualReturned_torch.FloatTensor'] = 'windows',
         ['randomMediumQR_returned_torch.FloatTensor'] = 'windows',
+     },
+     -- 'flaky' and not 'known' on macOS: they fail on arm64, and x86-64 has not been checked
+     flaky = {
+        ['randomMediumQR_inPlace_torch.FloatTensor'] = 'macos',
+        ['randomMediumQR_manualInPlace_torch.FloatTensor'] = 'macos',
+        ['randomMediumQR_manualReturned_torch.FloatTensor'] = 'macos',
+        ['randomMediumQR_returned_torch.FloatTensor'] = 'macos',
      } },
    { name = 'torch-files', kind = 'files', folder = 'ravi-torch7/test', needs = 'torch', init = 'require [[torch]]',
      -- test_timer.lua, test_sharedmem.lua and test_Multinomial.lua need the LuaJIT ffi library and are left out

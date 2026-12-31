@@ -1,7 +1,7 @@
 # Test runner and continuous integration
 
 Status: **step 1 and the first half of step 2 are done (31 Dec 2026): `run_tests.lua` with its list of known
-failures. The GitHub workflow (step 3) runs on Linux; macOS arm64 jobs are added but have not passed yet; Windows is not started.**
+failures. The GitHub workflow (step 3) runs on Linux and on macOS arm64 (not blocking until a run has passed there in full); Windows is not started.**
 
 ## Why
 
@@ -100,7 +100,7 @@ A condition is a list of words that must all hold: `all`, `windows`, `unix`, `li
 | cjson 93 to 100 and 103 | known, all | a wrong argument is expected to raise an error and does not | investigate |
 | cjson 80 | flaky, all | needs `utf8.dat`, which `tests/genutf8.pl` makes | make the file in the test, or skip |
 | cjson 65 to 68 | known, Windows | `encode_invalid_numbers(true)` is refused there: "Infinity, NaN, and/or hexadecimal numbers are not supported" | investigate |
-| `test_qr.lua`, the four `randomMediumQR` tests for `FloatTensor` | known, Windows | not investigated | investigate |
+| `test_qr.lua`, the four `randomMediumQR` tests for `FloatTensor` | known, Windows; flaky, macOS | not investigated. They fail with OpenBLAS on Windows and with Accelerate on macOS arm64, and pass with OpenBLAS on Linux. macOS x86-64 is not checked, hence flaky there | investigate |
 | optim `test_fista.lua` | known, all | needs the package `unsup`, which Suravi does not have | leave out |
 | cephes, 8 of 11 test files | known, all | they use the LuaJIT `ffi` library; the 3 files written without it pass | port the tests, or leave out |
 
@@ -108,7 +108,8 @@ Left out of the runner, as they can never run here: `test_timer.lua`, `test_shar
 `test_Multinomial.lua` of torch (LuaJIT `ffi`), and `dicttest.lua` of luasocket (`socket.dict` is not
 installed). `protoc_test.lua` is run with `-x known_issue`, as its authors do.
 
-Not yet checked: macOS. The words `macos` and `unix` are there for it; the list may need entries.
+macOS arm64 was checked by the workflow (runs 5 and 6): the list holds there with the `test_qr.lua`
+entry above and nothing else. macOS x86-64 has not been run with this runner.
 
 ## Step 3: GitHub workflow in Suravi (Linux done)
 
@@ -151,7 +152,7 @@ What the first run found:
   on state"). On Debian, 1 of 300 seeds fails with Ravi (`nn.test({'VolumetricMaxPooling'}, 117)`) and
   none of 300 with Lua 5.5. It is listed as `flaky` in the runner; the cause is open.
 
-### macOS on arm64 (added 31 Dec 2026, no result yet)
+### macOS on arm64 (added 31 Dec 2026; builds and runs, see run 6 below)
 
 Two more jobs, Lua 5.5 and Ravi, on `macos-15` (Apple Silicon), built with `build/osx_build.sh`.
 They are marked `continue-on-error`: a failure there shows on the job but does not fail the run,
@@ -188,9 +189,19 @@ return conventions" for single precision. Whole job: 8 min 25 s.
 
 While macOS is made to work, the workflow runs only the macOS jobs (marked TEMPORARY in the file),
 so that a try does not also build Linux: first with Lua 5.5 only (run 5), then with Ravi added (run
-6, where the `torch-qr` failures are expected again in both jobs; the JIT has not run on arm64
-before). The Build step now also reports the lines after each `CMake Error` or compiler error as
+6). The Build step now also reports the lines after each `CMake Error` or compiler error as
 annotations, and keeps `build.out` with the logs.
+
+Run 6 (`cdb3062`), macOS arm64 with Lua 5.5 and Ravi, 12 min 3 s in all (Ravi job 7 min 36 s): both
+builds passed, and in both jobs the library tests failed only in the same four `torch-qr` tests. So
+Ravi builds on arm64 and passes its own suites there (language tests, Lua 5.3 tests, simplex). The
+examples step, which runs Ravi with the JIT mode auto, reported no error in either job; this is read
+from the annotations (one failed step per job), as the logs need a sign-in.
+
+After run 6: the four tests are listed in `run_tests.lua` for macOS, and the workflow is back to four
+jobs (Linux and macOS arm64, each with Lua 5.5 and Ravi). macOS stays `continue-on-error` until a
+run has passed there in full. Run 3 (`2087304`, Linux only) is shown as failed on the Actions page
+and was never read; run 4 passed on Linux right after it.
 
 Not in the workflow:
 
